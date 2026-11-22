@@ -5,8 +5,9 @@
 不新增游戏专属接口域。游戏配置通过现有 `/admin-api/activity/template` 接口管理；活动模板创建、更新、详情和分页接口扩展游戏字段。响应使用 `CommonResult`，沿用管理端登录、租户隔离和现有活动模板权限。游戏配置独立存放在 `yshop_activity_game_config` 表。
 
 - 游戏配置入口只查询和维护 `yshop_activity_game_config` 中当前租户的记录。
-- 游戏配置沿用模板接口域，路由为 `GET /game-config/page`、`POST /game-config/create`、`PUT /game-config/update`。新增请求提交 `gameCode`、`name` 和 `enabled`；`gameCode` 由管理员填写并与 H5 实际实现保持一致，后端只做格式和租户内唯一性校验，不维护游戏白名单，也不按名称映射代码。更新只允许修改展示名称和启用状态，稳定代码不可修改。管理员不能上传或执行自定义游戏程序；停用不删除被模板或期次引用的历史配置。
-- 游戏配置列表展示代码、名称和启用状态。已有游戏配置、模板和期次继续兼容。
+- 游戏配置沿用模板接口域，路由为 `GET /game-config/page`、`POST /game-config/create`、`PUT /game-config/update`。请求包含 `gameCode`、`name`、`enabled`、`launchType` 和 `levelTimeouts`；`gameCode` 由管理员填写并与 H5 实际实现保持一致，后端只做格式和租户内唯一性校验，不维护游戏白名单，也不按名称映射代码。`levelTimeouts` 固定为三个正整数秒数，依次代表第 1–3 关，允许范围 1–3600；缺省兼容值为 `[30,20,12]`。更新只允许修改展示名称、入口类型、超时时间和启用状态，稳定代码不可修改。管理员不能上传或执行自定义游戏程序；停用不删除被模板或期次引用的历史配置。
+- 游戏配置列表展示代码、名称、入口、启用状态和每关超时时间。已有游戏配置、模板和期次继续兼容。
+- 超时时间数组长度不是 3，或任一值不在 1–3600 时，后端拒绝保存并返回关卡超时时间校验错误。
 
 使用现有 `activity:template:query`、`activity:template:create`、`activity:template:update` 权限，不新增权限点。
 
@@ -43,7 +44,7 @@
 
 `POST /game/start` 请求 `{ "periodId": 123 }`。当前登录用户必须在该期次有有效报名，期次须为游戏模式且处于报名开放状态。每个报名只创建一个会话，重复请求返回当前会话。
 
-响应包括 `sessionId`、`gameCode`、`gameName`、`status`、`currentLevel`、`highestPassedLevel` 和已结算中奖摘要（如有）；不返回额外数字挑战。
+响应包括 `sessionId`、`gameCode`、`gameName`、`levelTimeouts`、`status`、`currentLevel`、`highestPassedLevel` 和已结算中奖摘要（如有）；不返回额外数字挑战。三关时间在生成期次时快照，配置更新只影响之后生成的期次。H5 本地游戏按当前关的快照时间倒计时。
 
 ### 提交当前关卡
 

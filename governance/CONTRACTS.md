@@ -313,6 +313,7 @@
 - [活动即时抽奖模式](feature-docs/2026-09-22-activity-lottery-mode/contract-changes.md)：活动模板支持开奖/抽奖两种模式，抽奖模式由 app-api 按概率即时抽奖并以 requestId 幂等。
 - [活动模板兜底奖励](feature-docs/2026-09-18-activity-prize-draw-rule-management/contract-changes.md)：模板可独立选择一个不配置数量或概率的兜底奖品；开奖/即时抽奖常规规则未命中有效奖品，或游戏关卡奖无法发放时，使用期次兜底快照生成中奖结果。
 - [活动游戏模式](feature-docs/2026-10-15-activity-game-mode/contract-changes.md)：管理员手动新增游戏展示名称，活动模板选择游戏并配置三关奖品；新配置使用现有 H5 跳跃玩法，用户端会话由后端推进和结算。
+- 活动游戏配置为每关维护 `levelTimeouts`（第 1–3 关超时秒数，1–3600）；游戏配置增改和分页使用同一字段，缺省兼容值为 `[30,20,12]`。生成期次时将三关时间写入期次快照，`game/start` 返回该数组，H5 本地游戏按当前关倒计时；更新游戏配置仅影响之后生成的期次。详见[活动游戏模式契约变更](feature-docs/2026-10-15-activity-game-mode/contract-changes.md#活动游戏管理-api)。
 - 活动游戏配置增加 `launchType`（`LOCAL` / `REMOTE`）；远程基础域名由系统参数 `game.remote-url`（参数分类 `url`）维护。游戏配置管理列表返回入口类型，用户端期次详情和 `game/start` 返回入口类型及远程基础 URL；远程基础 URL 必须为 HTTPS，H5 按 `/games/{gameCode}/index.html` 跳转并传入 `mode`、`levelNo`、`attemptId` 和 H5 当前域名下的绝对 `returnUrl`（`/activity.html`）。游戏端必须使用 `returnUrl` 回跳，不得依赖浏览器 `referrer` 推断地址。数字匹配游戏代码为 `number-match`。期次快照保留入口类型。详见[活动游戏入口配置契约](feature-docs/2026-11-20-activity-cocos-number-match/requirements-spec.md)。
 - 活动游戏配置支持维护 `ruleDescription` 富文本说明。管理端游戏配置分页、创建和更新接口读写该字段，数据库以 `MEDIUMTEXT` 保存 HTML；用户端活动期次详情按期次快照中的游戏配置 ID 返回当前规则说明。详见[活动游戏规则说明契约](feature-docs/2026-11-21-activity-game-rules/contract-changes.md)。
 - [活动期次更换群活码](feature-docs/2026-10-18-activity-period-group-qrcode/contract-changes.md)：管理后台可为未结束活动期次更新群活码图片快照，不影响活动模板和历史业务记录。
