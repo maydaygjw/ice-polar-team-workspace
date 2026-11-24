@@ -38,6 +38,7 @@
 - 分账收款人结算汇总响应增加 `memberIdLast4`，取本地结算明细快照中 MemberId 的后四位；管理后台在收款人名称下展示为 `****后四位`，接口不返回完整 MemberId。详见[分账收款人结算契约](feature-docs/2026-08-21-profit-recipient-settlement/contract-changes.md#汇总查询)。
 - 分账收款人结算汇总/明细查询新增 `MERCHANT` Tab，展示当前租户 AdaPay 商户自身的结算流水；只接受日期范围和汇总方式筛选，查询通过 `SettleAccount.detail` 固定传 `member_id=0`，不传 `settle_account_id`。
 - 每日采集和手工单日重拉除当前/历史分账收款人外，均增加一个商户自身采集目标。其本地快照使用 `recipient_type=3`、`recipient_id=0`、名称「平台商户」，不关联角色、店铺或绑定关系；与收款人及租户数据隔离。
+- 每日自动采集遇到未配置 AdaPay 支付渠道的租户时直接跳过，不创建失败采集任务；手工重拉仍记录配置缺失失败状态。
 - 手工重拉分账收款人结算记录允许目标日期为今天或历史日期，拒绝未来日期；管理后台日期范围的开始、结束日期均可选今天。
 - 已完成的历史采集任务不会自动回填该主体；需对目标日期手动重拉。详细字段和筛选规则见[分账收款人结算契约](feature-docs/2026-08-21-profit-recipient-settlement/contract-changes.md)。
 
@@ -322,6 +323,7 @@
 - [活动用户端兑奖](feature-docs/2026-09-19-activity-winner-claim/contract-changes.md)：用户端可兑奖自己的中奖记录，报名和中奖结果返回兑奖状态；执行失败保持待兑奖并可重试。
 - [活动期次状态与结束操作](feature-docs/2026-09-13-activity-management/contract-changes.md)：期次生命周期状态与报名开关解耦，后台支持显式结束期次，状态扫描任务每 5 分钟推进期次状态和报名开关。
 - 用户端 `GET /app-api/activity/period/detail` 与 `/latest` 的期次详情响应新增 `drawStatus`：`0` 未开奖、`1` 开奖中、`2` 已开奖、`3` 开奖失败。H5 定时开奖模式仅在 `drawStatus=2` 且用户无中奖记录时展示未中奖结果。
+- 用户端 `GET /app-api/activity/period/detail` 与 `/latest` 的期次详情响应新增 `templateId`（活动模板 ID），H5 分享生成短链等依赖模板 ID 的场景在路由未携带 `templateId`（如远程游戏回跳仅带 `periodId`）时回退使用该字段。
 - [活动用户端奖品展示](feature-docs/2026-09-23-activity-app-prize-display/contract-changes.md)：用户端活动详情奖品响应移除库存、已中奖数量和中奖概率字段，保留内部抽奖数据。
 - [活动 H5 Ticket 认证](feature-docs/2026-09-15-activity-h5-auth/contract-changes.md)：已登录客户端通过一次性 ticket 安全进入 H5，兑换 backend Bearer Token。
 - [外卖用户画像](feature-docs/2026-10-19-member-user-profile/contract-changes.md)：新增租户隔离的画像数据、按订单频率和注册时间计算并持久化的用户阶段、由后端阶段枚举统一提供编码/中文名称/颜色及阶段选项接口、会员 ID 和主商圈代码展示与筛选、只读管理端分页查询和全量阶段分布统计。
