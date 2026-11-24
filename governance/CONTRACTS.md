@@ -9,6 +9,13 @@
 - C 端 `POST /app-api/activity/period/claim` 拒绝 `selfClaimEnabled == false` 的中奖记录和推荐奖励；管理端全部兑奖入口（单条、批量、按期次、核销码、推荐奖励兑换）不受 `selfClaimEnabled` 或 `OFFLINE_CLAIM` 限制，均按冻结规则执行并置为已兑奖。
 - H5 端在 `offlineClaim=true` 且未兑奖时不显示兑奖按钮、提示联系企业微信客服；已兑奖（`claimStatus=1`）优先展示已完成兑奖。
 
+## 活动中奖核销码核销
+
+- 新增 `POST /admin-api/activity/winner/claim-by-code`，复用 `activity:winner:claim` 权限，不新增权限点，不修改数据库 schema（复用 `yshop_activity_winner` 现有 `(tenant_id, redemption_code, deleted)` 唯一索引）。
+- 请求体为 `{ "redemptionCode": "..." }`（必填非空，最大长度 32）；服务端去除首尾空白并转大写后，按当前租户加行锁（`FOR UPDATE`）查询未删除中奖记录。
+- 错误语义：核销码不存在（含跨租户）、中奖记录无效（`status != 1`）、核销码已兑奖（`claimStatus == 1`）、兑奖处理中（`claimStatus == 2`）或兑奖规则执行失败均返回明确业务错误，不静默成功。
+- 校验通过后复用现有中奖兑奖规则执行流程，自动执行奖品兑奖规则并将记录更新为已兑奖（`claimStatus = 1`）及记录 `claimTime`；成功响应返回核销后的 `ActivityWinnerRespVO`。
+
 ## 管理端第三方订单退款
 
 - 管理后台可对当前租户内已支付、未退款或上次退款失败的第三方订单发起全额退款；退款理由必填（1–256 字）。退款处理中、已退款、未支付订单不可发起。
