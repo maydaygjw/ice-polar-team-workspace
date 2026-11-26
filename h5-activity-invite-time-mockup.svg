@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+  <defs>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe9cc"/><stop offset="1" stop-color="#ffd3ac"/></linearGradient>
+    <linearGradient id="cta" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff795e"/><stop offset="1" stop-color="#f04c37"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#8b5235" flood-opacity=".10"/></filter>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#4b3026}
+      .muted{fill:#987768}.small{font-size:12px}.bold{font-weight:700}
+    </style>
+  </defs>
+  <rect width="390" height="844" fill="#fffaf4"/>
+  <path d="M24 29l-8 8 8 8" fill="none" stroke="#4b3026" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="195" y="43" text-anchor="middle" font-size="17" class="bold">活动详情</text>
+  <circle cx="354" cy="37" r="13" fill="#fff0e2"/><path d="M351 38l7-7m-6 0h6v6m-11 4v4h13v-8" fill="none" stroke="#d56a4e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="16" y="68" width="358" height="145" rx="20" fill="url(#hero)"/>
+  <circle cx="317" cy="139" r="57" fill="#ffedd9"/>
+  <ellipse cx="318" cy="151" rx="33" ry="39" fill="#593d33"/><ellipse cx="318" cy="157" rx="22" ry="28" fill="#fffaf1"/>
+  <circle cx="309" cy="139" r="3" fill="#382720"/><circle cx="327" cy="139" r="3" fill="#382720"/><path d="M313 147l5 4 5-4-5-3z" fill="#f39739"/>
+  <path d="M287 118q31-18 63 0l-3 11q-29-14-58 0z" fill="#f36348"/><path d="M289 121l-17-8 5 17 13-1m58-8 18-7-7 17-12-1" fill="#f36348"/>
+  <text x="34" y="111" font-size="13" fill="#9b6043">周末限定 · 好礼闯关</text>
+  <text x="34" y="145" font-size="25" class="bold">周末闯关挑战</text>
+  <text x="34" y="171" font-size="15" fill="#815742">企鹅蓄力跳跃</text>
+  <rect x="34" y="182" width="89" height="21" rx="10.5" fill="#fff6eb"/><text x="78" y="197" text-anchor="middle" font-size="11" fill="#c56c4d">闯关赢好礼</text>
+
+  <rect x="16" y="228" width="358" height="91" rx="18" fill="#fff" filter="url(#shadow)"/>
+  <text x="32" y="253" font-size="13" class="muted">游戏进度</text>
+  <path d="M76 274h238" stroke="#f6d3bd" stroke-width="3"/>
+  <circle cx="77" cy="274" r="12" fill="#f7a77f"/><path d="m72 274 4 4 7-8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="195" cy="274" r="12" fill="#f7a77f"/><path d="m190 274 4 4 7-8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="314" cy="274" r="12" fill="#f15b43"/><text x="314" y="279" text-anchor="middle" font-size="12" fill="#fff" class="bold">3</text>
+  <text x="77" y="302" text-anchor="middle" font-size="12">第1关 已通关</text><text x="195" y="302" text-anchor="middle" font-size="12">第2关 已通关</text><text x="314" y="302" text-anchor="middle" font-size="12" fill="#e95b42" class="bold">第3关 待挑战</text>
+
+  <rect x="16" y="334" width="358" height="222" rx="20" fill="#fff1e4" stroke="#ffe0c9" filter="url(#shadow)"/>
+  <circle cx="48" cy="370" r="17" fill="#ffdfc9"/><circle cx="43" cy="366" r="5" fill="#f36a4c"/><circle cx="54" cy="366" r="5" fill="#f36a4c"/><path d="M34 383q1-11 9-11t9 11m-3 0q1-11 9-11t9 11" fill="#f36a4c"/>
+  <text x="76" y="376" font-size="18" class="bold">邀请好友，为第三关加时</text>
+  <text x="32" y="407" font-size="13" class="muted">本期已邀请</text><text x="111" y="407" font-size="16" fill="#ef5e43" class="bold">4 位好友</text>
+  <rect x="31" y="420" width="328" height="47" rx="13" fill="#fff"/>
+  <text x="47" y="449" font-size="13">已为第三关增加</text><text x="177" y="450" font-size="22" fill="#ef5e43" class="bold">+5 秒</text>
+  <text x="32" y="491" font-size="13">再邀请 <tspan fill="#ef5e43" font-weight="700">2 位</tspan> 有效报名好友，再增加 <tspan fill="#ef5e43" font-weight="700">5 秒</tspan></text>
+  <rect x="32" y="504" width="276" height="7" rx="3.5" fill="#f3d9c7"/><rect x="32" y="504" width="184" height="7" rx="3.5" fill="#f46b50"/><text x="321" y="512" font-size="12" fill="#875b49">4/6</text>
+  <text x="32" y="540" font-size="11" class="muted">第三关基础 12 秒 · 当前可玩 17 秒 · 最多加时 30 秒</text>
+
+  <text x="22" y="590" font-size="16" class="bold">闯关奖励</text><text x="366" y="590" text-anchor="end" font-size="12" class="muted">查看规则 ›</text>
+  <rect x="16" y="603" width="358" height="77" rx="16" fill="#fff" filter="url(#shadow)"/>
+  <circle cx="53" cy="641" r="20" fill="#fff0c9"/><text x="53" y="646" text-anchor="middle" font-size="15">🎁</text>
+  <text x="84" y="633" font-size="13" class="bold">第1关奖品</text><text x="84" y="653" font-size="11" class="muted">完成挑战即可领取</text><path d="M347 638l5 4-5 4" fill="none" stroke="#c5aa9b" stroke-width="1.5"/>
+  <path d="M84 665h260" stroke="#f5eee8"/>
+  <circle cx="53" cy="704" r="0" fill="none"/>
+  <rect x="16" y="690" width="358" height="0" rx="16" fill="#fff"/>
+  <text x="24" y="700" font-size="11" class="muted">好友成功报名后计入邀请人数，仅增加第三关时间</text>
+
+  <rect x="16" y="716" width="358" height="52" rx="26" fill="url(#cta)"/><text x="195" y="749" text-anchor="middle" font-size="18" fill="#fff" class="bold">开始闯关</text>
+  <rect x="16" y="780" width="358" height="44" rx="22" fill="#fffaf4" stroke="#f18b6d" stroke-width="1.5"/><text x="195" y="808" text-anchor="middle" font-size="15" fill="#d85f45" class="bold">邀请好友</text>
+</svg>
