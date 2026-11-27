@@ -9,6 +9,10 @@
 - C 端 `POST /app-api/activity/period/claim` 拒绝 `selfClaimEnabled == false` 的中奖记录和推荐奖励；管理端全部兑奖入口（单条、批量、按期次、核销码、推荐奖励兑换）不受 `selfClaimEnabled` 或 `OFFLINE_CLAIM` 限制，均按冻结规则执行并置为已兑奖。
 - H5 端在 `offlineClaim=true` 且未兑奖时不显示兑奖按钮、提示联系企业微信客服；已兑奖（`claimStatus=1`）优先展示已完成兑奖。
 
+## 活动报名记录活动新人筛选
+
+- 管理后台 `GET /admin-api/activity/registration/page` 分页查询新增可选布尔参数 `activityNewcomer`：`true` 仅返回活动新人，`false` 仅返回非活动新人，未传时不筛选。响应字段含义不变；导出接口使用相同查询参数，保持列表与导出筛选一致。
+
 ## 活动中奖核销码核销
 
 - 新增 `POST /admin-api/activity/winner/claim-by-code`，复用 `activity:winner:claim` 权限，不新增权限点，不修改数据库 schema（复用 `yshop_activity_winner` 现有 `(tenant_id, redemption_code, deleted)` 唯一索引）。
