@@ -1,5 +1,14 @@
 # 跨模块接口契约索引
 
+## 活动奖品自助兑奖开关
+
+- 奖品库 `yshop_activity_prize`、期次奖品快照 `yshop_activity_period_prize` 及期次推荐阶梯快照 `yshop_activity_period_referral_tier` 新增 `self_claim_enabled`（默认 `1`，`OFFLINE_CLAIM` 固定为 `0`）。
+- 管理端奖品接口 `GET /admin-api/activity/prize/page`、`GET /admin-api/activity/prize/get`、`POST /admin-api/activity/prize/create`、`PUT /admin-api/activity/prize/update` 新增布尔字段 `selfClaimEnabled`（创建/更新缺省为 `true`，`drawRuleType=OFFLINE_CLAIM` 强制归一化为 `false`）；分页查询支持可选筛选参数 `selfClaimEnabled`。
+- 期次生成将 `selfClaimEnabled` 快照至期次奖品（含兜底奖）与推荐阶梯；历史期次不受后续奖品修改影响。
+- C 端中奖与推荐奖励响应（`AppActivityMyResultRespVO`、`AppActivityWinnerRespVO`、`AppActivityReferralRewardRespVO`）中的 `offlineClaim` 语义为“禁止用户自助兑奖，按线下/客服兑奖展示”，当 `drawRuleType == OFFLINE_CLAIM` 或 `selfClaimEnabled == false` 时为 `true`。
+- C 端 `POST /app-api/activity/period/claim` 拒绝 `selfClaimEnabled == false` 的中奖记录和推荐奖励；管理端全部兑奖入口（单条、批量、按期次、核销码、推荐奖励兑换）不受 `selfClaimEnabled` 或 `OFFLINE_CLAIM` 限制，均按冻结规则执行并置为已兑奖。
+- H5 端在 `offlineClaim=true` 且未兑奖时不显示兑奖按钮、提示联系企业微信客服；已兑奖（`claimStatus=1`）优先展示已完成兑奖。
+
 ## 管理端第三方订单退款
 
 - 管理后台可对当前租户内已支付、未退款或上次退款失败的第三方订单发起全额退款；退款理由必填（1–256 字）。退款处理中、已退款、未支付订单不可发起。
@@ -294,7 +303,7 @@
 - [活动即时抽奖模式](feature-docs/2026-09-22-activity-lottery-mode/contract-changes.md)：活动模板支持开奖/抽奖两种模式，抽奖模式由 app-api 按概率即时抽奖并以 requestId 幂等。
 - [活动模板兜底奖励](feature-docs/2026-09-18-activity-prize-draw-rule-management/contract-changes.md)：模板可独立选择一个不配置数量或概率的兜底奖品；开奖/即时抽奖常规规则未命中有效奖品，或游戏关卡奖无法发放时，使用期次兜底快照生成中奖结果。
 - [活动游戏模式](feature-docs/2026-10-15-activity-game-mode/contract-changes.md)：管理员手动新增游戏展示名称，活动模板选择游戏并配置三关奖品；新配置使用现有 H5 跳跃玩法，用户端会话由后端推进和结算。
-- 活动游戏配置增加 `launchType`（`LOCAL` / `REMOTE`）；远程基础域名由系统参数 `game.remote-url`（参数分类 `url`）维护。游戏配置管理列表返回入口类型，用户端期次详情和 `game/start` 返回入口类型及远程基础 URL；远程基础 URL 必须为 HTTPS，H5 按 `/games/{gameCode}/index.html` 和关卡参数跳转。数字匹配游戏代码为 `number-match`。期次快照保留入口类型。详见[活动游戏入口配置契约](feature-docs/2026-11-20-activity-cocos-number-match/requirements-spec.md)。
+- 活动游戏配置增加 `launchType`（`LOCAL` / `REMOTE`）；远程基础域名由系统参数 `game.remote-url`（参数分类 `url`）维护。游戏配置管理列表返回入口类型，用户端期次详情和 `game/start` 返回入口类型及远程基础 URL；远程基础 URL 必须为 HTTPS，H5 按 `/games/{gameCode}/index.html` 跳转并传入 `mode`、`levelNo`、`attemptId` 和 H5 当前域名下的绝对 `returnUrl`（`/activity.html`）。游戏端必须使用 `returnUrl` 回跳，不得依赖浏览器 `referrer` 推断地址。数字匹配游戏代码为 `number-match`。期次快照保留入口类型。详见[活动游戏入口配置契约](feature-docs/2026-11-20-activity-cocos-number-match/requirements-spec.md)。
 - 活动游戏配置支持维护 `ruleDescription` 富文本说明。管理端游戏配置分页、创建和更新接口读写该字段，数据库以 `MEDIUMTEXT` 保存 HTML；用户端活动期次详情按期次快照中的游戏配置 ID 返回当前规则说明。详见[活动游戏规则说明契约](feature-docs/2026-11-21-activity-game-rules/contract-changes.md)。
 - [活动期次更换群活码](feature-docs/2026-10-18-activity-period-group-qrcode/contract-changes.md)：管理后台可为未结束活动期次更新群活码图片快照，不影响活动模板和历史业务记录。
 - 活动游戏关卡提交不再使用数字挑战：`POST /app-api/activity/period/game/submit` 改为接收客户端报告的 `passed` 布尔值；后端保留会话、关卡顺序、幂等和奖品结算校验，响应移除 `challenge`。

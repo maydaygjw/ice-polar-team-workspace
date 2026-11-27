@@ -4,7 +4,7 @@
 
 ## 游戏入口配置
 
-管理端游戏配置增加启动类型 `launchType`：`LOCAL` 表示由活动 H5 根据 `gameCode` 选择本地路由；`REMOTE` 表示远程游戏。`number-match` 是数字匹配游戏的 `gameCode` 和远程目录名。远程游戏的基础域名通过系统参数 `game.remote-url` 维护（参数管理中的分类 `url`），游戏配置页面只保存入口类型；活动期次详情和 `POST /app-api/activity/period/game/start` 返回 `launchType` 及后端解析的 `launchUrl`。生成期次时仅快照入口类型，基础域名由系统参数实时提供。H5 将基础域名与 `/games/{gameCode}/index.html` 拼接，对远程入口传入 `mode=activity`、`levelNo`、`attemptId`，`attemptId` 使用 UUID 并按本需求开局/回跳约定存储和提交；本地路由行为保持现状。
+管理端游戏配置增加启动类型 `launchType`：`LOCAL` 表示由活动 H5 根据 `gameCode` 选择本地路由；`REMOTE` 表示远程游戏。`number-match` 是数字匹配游戏的 `gameCode` 和远程目录名。远程游戏的基础域名通过系统参数 `game.remote-url` 维护（参数管理中的分类 `url`），游戏配置页面只保存入口类型；活动期次详情和 `POST /app-api/activity/period/game/start` 返回 `launchType` 及后端解析的 `launchUrl`。生成期次时仅快照入口类型，基础域名由系统参数实时提供。H5 将基础域名与 `/games/{gameCode}/index.html` 拼接，对远程入口传入 `mode=activity`、`levelNo`、`attemptId` 和 H5 当前域名下的绝对 `returnUrl`，`attemptId` 使用 UUID 并按本需求开局/回跳约定存储和提交；本地路由行为保持现状。
 
 ## 改造范围
 
@@ -21,7 +21,7 @@
 ### 活动 H5 跳转到 Cocos
 
 ```text
-/games/number-match/index.html?mode=activity&levelNo=2&attemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab
+/games/number-match/index.html?mode=activity&levelNo=2&attemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab&returnUrl=https%3A%2F%2Fh5.example.cn%2Factivity.html
 ```
 
 | 参数 | 规则 |
@@ -29,8 +29,9 @@
 | `mode` | `activity` 表示活动模式。普通预览入口省略此参数，沿用原有玩法。 |
 | `levelNo` | 必填，只接受 `1`、`2`、`3`，与活动关卡一一对应。 |
 | `attemptId` | 必填，由 H5 生成的 UUID。Cocos 只校验格式并原样回传。每次正常进入一关时由 H5 生成，结果提交重试时复用。 |
+| `returnUrl` | 必填，H5 当前域名下的 `/activity.html` 绝对地址。游戏结束时以此地址回跳，并附加 `gameAttemptId` 和 `gameOutcome`。不可依赖浏览器 `referrer` 推断回跳地址。 |
 
-活动 H5 调用 `game/start` 后，以 `attemptId` 为索引把 `periodId`、可选的 `templateId`、`sessionId` 和 `levelNo` 保存在当前标签页的 `sessionStorage`，再跳转。Cocos 只读取 URL 中的三个开局参数。必填参数缺失或无效时显示提示并停止开局，提供返回活动页的操作。
+活动 H5 调用 `game/start` 后，以 `attemptId` 为索引把 `periodId`、可选的 `templateId`、`sessionId` 和 `levelNo` 保存在当前标签页的 `sessionStorage`，再跳转。Cocos 读取 URL 中的 `mode`、`levelNo`、`attemptId` 和 `returnUrl`。必填参数缺失或无效时显示提示并停止开局，提供返回活动页的操作。
 
 ### Cocos 返回活动 H5
 
