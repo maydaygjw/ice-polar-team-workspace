@@ -318,7 +318,7 @@
 
 - `POST /app-api/member/auth/auth-session` 继续接收 `wx.login()` 返回的一次性 `code`。
 - 后端通过微信 `jscode2session` 获取并校验 `openid`，按当前 `tenant-id` 查询小程序会员；不存在时创建一个手机号为空的会员并绑定 `routine_openid`。
-- 查询或创建成功后统一签发并返回 `accessToken`、`refreshToken`、`expiresTime`、`openId` 和 `userInfo`。
+- 查询或创建成功后统一签发并返回 `accessToken`、`refreshToken`、`expiresTime`、`openId`、`userInfo` 和 `wecomAdded`（布尔值，表示当前用户在当前租户下是否已添加企业微信，按企微客户联系人关联状态判定）。
 - 客户端不得直接提交 `openid` 作为身份凭证；重试必须重新调用 `wx.login()` 获取新 `code`。
 - `auth-session` 的登录副作用是明确的：首次调用可能创建会员并写入登录记录。旧客户端只读取 `openId` 的行为保持兼容。
 

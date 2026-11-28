@@ -259,10 +259,20 @@ Authorization: Bearer <access-token>
     "openId": "o_user_openid",
     "accessToken": "<access-token>",
     "refreshToken": "<refresh-token>",
-    "expiresTime": "2026-09-15T12:00:00"
+    "expiresTime": "2026-09-15T12:00:00",
+    "wecomAdded": true
   }
 }
 ```
+
+| 响应字段 | 类型 | 说明 |
+|------|------|------|
+| userId | long | 会员 ID |
+| openId | string | 微信小程序 OpenID |
+| accessToken | string | 访问令牌 |
+| refreshToken | string | 刷新令牌 |
+| expiresTime | string | 令牌过期时间 |
+| wecomAdded | boolean | 当前用户是否已添加企业微信（按当前租户企业微信客户联系人关联状态判定，`true` 已添加，`false` 未添加） |
 
 #### 微信小程序无手机号登录 `POST /app-api/member/auth/auth-session`
 
@@ -289,10 +299,20 @@ Authorization: Bearer <access-token>
     "openId": "o_user_openid",
     "accessToken": "<access-token>",
     "refreshToken": "<refresh-token>",
-    "expiresTime": "2026-09-15T12:00:00"
+    "expiresTime": "2026-09-15T12:00:00",
+    "wecomAdded": true
   }
 }
 ```
+
+| 响应字段 | 类型 | 说明 |
+|------|------|------|
+| userId | long | 会员 ID |
+| openId | string | 微信小程序 OpenID |
+| accessToken | string | 访问令牌 |
+| refreshToken | string | 刷新令牌 |
+| expiresTime | string | 令牌过期时间 |
+| wecomAdded | boolean | 当前用户是否已添加企业微信（按当前租户企业微信客户联系人关联状态判定，`true` 已添加，`false` 未添加） |
 
 响应中的 `accessToken` 可直接用于后续业务请求：
 
@@ -357,10 +377,20 @@ Content-Type: application/json
     "openId": "o_user_openid",
     "accessToken": "<access-token>",
     "refreshToken": "<refresh-token>",
-    "expiresTime": "2026-09-15T12:00:00"
+    "expiresTime": "2026-09-15T12:00:00",
+    "wecomAdded": true
   }
 }
 ```
+
+| 响应字段 | 类型 | 说明 |
+|------|------|------|
+| userId | long | 会员 ID |
+| openId | string | 微信小程序 OpenID |
+| accessToken | string | 访问令牌 |
+| refreshToken | string | 刷新令牌 |
+| expiresTime | string | 令牌过期时间 |
+| wecomAdded | boolean | 当前用户是否已添加企业微信（按当前租户企业微信客户联系人关联状态判定，`true` 已添加，`false` 未添加） |
 
 ### 2.7 微信公众号登录 `GET /app-api/member/auth/auth-wechat-login`
 
@@ -379,10 +409,20 @@ GET /app-api/member/auth/auth-wechat-login?code=<wechat-code>&invitationCode=<in
     "openId": "o_user_openid",
     "accessToken": "<access-token>",
     "refreshToken": "<refresh-token>",
-    "expiresTime": "2026-09-15T12:00:00"
+    "expiresTime": "2026-09-15T12:00:00",
+    "wecomAdded": true
   }
 }
 ```
+
+| 响应字段 | 类型 | 说明 |
+|------|------|------|
+| userId | long | 会员 ID |
+| openId | string | 微信小程序 OpenID |
+| accessToken | string | 访问令牌 |
+| refreshToken | string | 刷新令牌 |
+| expiresTime | string | 令牌过期时间 |
+| wecomAdded | boolean | 当前用户是否已添加企业微信（按当前租户企业微信客户联系人关联状态判定，`true` 已添加，`false` 未添加） |
 
 使用微信公众号授权 `code` 登录并返回会员 Token。
 
