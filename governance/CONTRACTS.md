@@ -365,3 +365,14 @@
 - Charge 明细支持支付ID、商户订单号精确筛选；PaymentConfirm 支持商户支付ID筛选；Div 支持支付对象ID、MemberId 和匹配状态筛选。Div 的支付对象ID可按当前租户应收应付 `payment_id` 批量匹配，状态为 `MATCHED`、`MISSING` 或 NULL（未匹配）。
 - 三类明细表冗余 `shop_id`、`shop_name`（迁移 V2026111103）：导入时 Charge 以账单支付ID匹配订单 `transactionId` 取得门店快照，PaymentConfirm 经商户支付ID关联同版本 Charge 继承；Div 以自身支付对象ID直接匹配订单 `transactionId`；分页查询直接读冗余字段，不实时联表。
 - 关联只补充展示字段，不改变原始账单、不执行对账判断；未匹配时仍返回原始明细，门店字段为空。查询必须保持租户隔离。
+
+## 活动游戏会员标签与游戏难度、关卡进度回写
+
+- 游戏结束时，按当前租户、会员和游戏代码汇总已结束局数及历史最佳通关关数，计算唯一游戏标签：最佳通过第 3 关为“游戏达人”；未通过第 3 关且已结束至少 3 局为“游戏手残党”；不足 3 局且最佳只通过 0–1 关为“游戏小白”；其他已完成游戏的情况为“游戏路人”。未完成游戏时不打标签。
+- 游戏标签枚举位于 `yshop-module-activity-api`，提供稳定代码、显示名称及分类规则，供其他后端模块引用。
+- 活动模块通过 `MemberUserApi.replaceUserTagInGroup(userId, groupName, tagName)` 写入会员标签，并通过 `MemberUserApi.getUserTagInGroup` / `getUserTagsInGroup` 按当前租户读取“游戏标签”分组标签；替换仅影响指定分组，保留其他分组标签。
+- 游戏标签仅使用同一 `game_code` 的游戏记录；每次终局按累计已结束局数和历史最佳成绩重新计算，以一个标签替换游戏标签分组内的旧标签。
+- 游戏模式活动模板新增 `gameDifficultyConfig`（含无标签默认难度 `defaultDifficulty` 及四种游戏标签对应的 `low` / `medium` / `high` 难度，新建模板统一默认 `medium`），生成期次时快照至 `yshop_activity_period_snapshot.game_difficulty_config`；非游戏模式保存时清空。
+- `POST /app-api/activity/period/game/start` 读取当前会员的“游戏标签”与期次难度快照，计算并返回实际生效难度 `difficulty`（`low` | `medium` | `high`），不向 C 端暴露会员标签名称；H5 跳转远程游戏时附加 `difficulty` 参数（仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示）。
+- 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。
+- 管理端报名记录分页 `GET /admin-api/activity/registration/page` 及导出补充返回会员当前游戏标签与最近闯关进度摘要，供后台查看与分析。

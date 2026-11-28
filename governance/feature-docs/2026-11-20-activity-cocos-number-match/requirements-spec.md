@@ -21,33 +21,35 @@
 ### 活动 H5 跳转到 Cocos
 
 ```text
-/games/number-match/index.html?mode=activity&levelNo=2&attemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab&returnUrl=https%3A%2F%2Fh5.example.cn%2Factivity.html
+/games/number-match/index.html?mode=activity&levelNo=3&attemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab&returnUrl=https%3A%2F%2Fh5.example.cn%2Factivity.html&timeoutSeconds=22&difficulty=medium
 ```
 
 | 参数 | 规则 |
 | --- | --- |
 | `mode` | `activity` 表示活动模式。普通预览入口省略此参数，沿用原有玩法。 |
 | `levelNo` | 必填，只接受 `1`、`2`、`3`，与活动关卡一一对应。 |
-| `attemptId` | 必填，由 H5 生成的 UUID。Cocos 只校验格式并原样回传。每次正常进入一关时由 H5 生成，结果提交重试时复用。 |
-| `returnUrl` | 必填，H5 当前域名下的 `/activity.html` 绝对地址。游戏结束时以此地址回跳，并附加 `gameAttemptId` 和 `gameOutcome`。不可依赖浏览器 `referrer` 推断回跳地址。 |
+| `attemptId` | 必填，由服务端签发的开局凭据 UUID。Cocos 只校验格式并原样回传。 |
+| `returnUrl` | 必填，URL 编码后的活动页绝对地址（H5 当前域名下的 `/activity.html`）。游戏结束时以此地址回跳，并附加 `gameAttemptId`、`gameOutcome` 与 `gameProgress`。未传时使用浏览器来源页作为回退目标。 |
+| `timeoutSeconds` | 可选，正整数秒数，覆盖当前关默认限时；未传或格式非法时控制台输出 warning 并回退默认限时；本地预览无 `mode` 时同样支持。 |
+| `difficulty` | 可选，`low` \| `medium` \| `high`（大小写不敏感），由后端按期次难度配置与用户游戏标签计算下发；未传或非法时控制台输出 warning 并回退 `medium`；仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示；本地预览条支持直接切换低/中/高。 |
 
-活动 H5 调用 `game/start` 后，以 `attemptId` 为索引把 `periodId`、可选的 `templateId`、`sessionId` 和 `levelNo` 保存在当前标签页的 `sessionStorage`，再跳转。Cocos 读取 URL 中的 `mode`、`levelNo`、`attemptId` 和 `returnUrl`。必填参数缺失或无效时显示提示并停止开局，提供返回活动页的操作。
+活动 H5 调用 `game/start` 后，以 `attemptId` 为索引把 `periodId`、可选的 `templateId`、`sessionId` 和 `levelNo` 保存在当前标签页的 `sessionStorage`，再跳转。Cocos 读取 URL 中的开局参数。必填参数缺失或无效时显示提示并停止开局，提供返回活动页的操作。
 
 ### Cocos 返回活动 H5
 
-使用 `window.location.replace()` 跳到当前域名下固定的 `/activity.html`，以 `URLSearchParams` 构造查询参数。
+使用 `window.location.replace()` 跳到 `returnUrl`，以 `URLSearchParams` 构造查询参数。
 
 ```text
-/activity.html?gameAttemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab&gameOutcome=pass
+/activity.html?gameAttemptId=8f8cf016-42c6-4d46-a90d-12ea4b400cab&gameOutcome=fail&gameProgress=78
 ```
 
-| `gameOutcome` | 触发条件 | H5 处理 |
-| --- | --- | --- |
-| `pass` | 当前关盘面清空，达到游戏通关条件。 | 按 `passed=true` 提交。 |
-| `fail` | 当前关超时，或收集槽满且无法消除。 | 按 `passed=false` 提交。 |
-| `exit` | 用户主动退出，或初始化失败后选择返回。 | 回到原活动，保留当前关进度。 |
+| `gameOutcome` | 触发条件 | `gameProgress` | H5 处理 |
+| --- | --- | --- | --- |
+| `pass` | 当前关盘面清空，达到游戏通关条件。 | 固定为 `100` | 按 `passed=true`、`gameProgress=100` 提交。 |
+| `fail` | 当前关超时，或收集槽满且无法消除。 | `0~100` 百分比整数（未完成全部目标时最高 `99`） | 按 `passed=false` 及解析后的 `gameProgress` 提交。 |
+| `exit` | 用户主动退出，或初始化失败后选择返回。 | 可选 `0~100` 整数 | 按 `passed=false`、`outcome=EXIT` 及可选 `gameProgress` 提交结算。 |
 
-回跳只携带 `gameAttemptId` 和 `gameOutcome`。如果开局时没有有效的 `attemptId`，返回不带游戏结果的 `/activity.html`。H5 在加载活动数据前，通过 `gameAttemptId` 恢复原期次和关卡，再复用现有提交逻辑，直接将该 UUID 用作 `requestId`。提交失败时保留结果和标识供重试。提交成功或收到 `exit` 后清理回跳参数和本地记录。结果值无效或无法匹配本地记录时，提示重新进入活动。浏览器或微信返回键直接离开游戏时，活动页按未收到关卡结果处理。
+回跳携带 `gameAttemptId`、`gameOutcome` 与当前关卡完成进度 `gameProgress`（`0~100` 百分比整数）。如果开局时没有有效的 `attemptId`，返回不带游戏结果的 `/activity.html`。H5 在加载活动数据前，通过 `gameAttemptId` 恢复原期次和关卡，调用 `game/submit` 将 `attemptId` 作为 `requestId` 并附带 `gameProgress` 提交后端持久化分析。提交失败时保留结果和标识供重试。提交成功后清理 `gameAttemptId`、`gameOutcome`、`gameProgress` 参数和本地记录。结果值无效或无法匹配本地记录时，提示重新进入活动。浏览器或微信返回键直接离开游戏时，活动页按未收到关卡结果处理。
 
 ## Cocos 改造要求
 
