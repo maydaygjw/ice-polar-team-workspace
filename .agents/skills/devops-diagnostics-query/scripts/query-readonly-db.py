@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在只读事务中执行一条参数化 SELECT，并限制输出行数。"""
+"""在只读事务中执行一条参数化 SELECT 或只读 WITH ... SELECT 查询，并限制输出行数。"""
 
 import json
 import os
@@ -35,12 +35,18 @@ def read_request() -> Tuple[str, List[Any]]:
     sql = sql.strip()
     if sql.endswith(";"):
         sql = sql[:-1].rstrip()
-    if not re.match(r"(?i)^SELECT\b", sql):
-        raise InputError("只允许以 SELECT 开始的单条查询。")
+    if not re.match(r"(?i)^(SELECT|WITH)\b", sql):
+        raise InputError("只允许以 SELECT 或 WITH 开头的单条只读查询。")
     if ";" in sql:
         raise InputError("不允许多语句查询或 SQL 内部的分号。")
-    if re.search(r"(?i)\bINTO\s+(OUTFILE|DUMPFILE)\b|\bFOR\s+UPDATE\b|\bLOCK\s+IN\s+SHARE\s+MODE\b", sql):
-        raise InputError("查询包含文件写出或行锁语法，已拒绝执行。")
+    if re.match(r"(?i)^WITH\b", sql) and not re.search(r"(?i)\bSELECT\b", sql):
+        raise InputError("WITH 查询必须包含 SELECT。")
+    if re.search(
+        r"(?i)\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|CALL)\b"
+        r"|\bLOAD\s+DATA\b|\bINTO\s+(OUTFILE|DUMPFILE)\b|\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\s+SHARE\s+MODE\b",
+        sql,
+    ):
+        raise InputError("查询包含写操作、DDL、文件写出或行锁语法，已拒绝执行。")
 
     return sql, params
 
@@ -78,7 +84,7 @@ def main() -> int:
             read_timeout=READ_TIMEOUT_SECONDS,
             write_timeout=10,
             autocommit=False,
-            charset="utf8mb4",
+            charset=os.environ.get("DB_CHARSET") or "utf8mb4",
             cursorclass=pymysql.cursors.DictCursor,
         )
         with connection.cursor() as cursor:
