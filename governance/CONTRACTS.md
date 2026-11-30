@@ -91,8 +91,8 @@
 ## 外卖订单应收应付状态与手工生成
 
 - `GET /admin-api/order/store-order/page` 每条订单响应增加 `receivablePayableGenerated`：直接读取订单表冗余标记；仅 `SUCCESS` / `SUCCESS_WITH_DIFFERENCE` 应收应付记录置为 `true`，无记录或 `FAILED` 置为 `false`。列表不得为该字段联查应收应付表。
-- `POST /admin-api/order/store-order/generate-receivable-payable?id={storeOrderId}` 使用 `order:store-order:update` 权限。仅当前租户下已支付、未退款、外卖类型且订单状态为 `2`（待评价）或 `3`（已完成）的未生成订单可触发；若已有成功应收应付则不重算。失败记录允许按现有幂等计费逻辑重试，响应 `true` 表示本次生成成功，`false` 表示不符合条件、已生成或生成未成功。
-- `POST /admin-api/order/store-order/generate-receivable-payable/batch` 使用 `order:store-order:update` 权限，请求体为 `{ "ids": [storeOrderId, ...] }`，最大 100 个 ID。服务端逐单复用单笔生成校验和幂等逻辑，仅处理当前租户下已支付、未退款、外卖类型、状态为 `2/3` 且尚未成功生成的订单；重复、越权、不符合条件或生成失败的订单均不生成。响应包含 `totalCount`、`successCount` 和逐 ID 结果（`generated` 布尔值），允许部分成功。
+- `POST /admin-api/order/store-order/generate-receivable-payable?id={storeOrderId}` 使用 `order:store-order:update` 权限。仅当前租户下已支付、未退款、`TAKEOUT` 或 `SITE` 类型且订单状态为 `2`（待评价）或 `3`（已完成）的未生成订单可触发；若已有成功应收应付则不重算。失败记录允许按现有幂等计费逻辑重试，响应 `true` 表示本次生成成功，`false` 表示不符合条件、已生成或生成未成功。
+- `POST /admin-api/order/store-order/generate-receivable-payable/batch` 使用 `order:store-order:update` 权限，请求体为 `{ "ids": [storeOrderId, ...] }`，最大 100 个 ID。服务端逐单复用单笔生成校验和幂等逻辑，仅处理当前租户下已支付、未退款、`TAKEOUT` 或 `SITE` 类型、状态为 `2/3` 且尚未成功生成的订单；重复、越权、不符合条件或生成失败的订单均不生成。响应包含 `totalCount`、`successCount` 和逐 ID 结果（`generated` 布尔值），允许部分成功。
 - 管理端外卖订单列表展示应收应付生成状态；只有状态 `2/3` 且尚未成功生成的订单，在“更多”菜单显示“生成应收应付”。
 - 订单模块内部 `OrderApi` 按租户和订单号更新该冗余标记；pay 计费成功时置为 `true`，失败时置为 `false`。数据库迁移为订单表新增默认 `false` 的字段，并按租户/订单号回填历史成功记录。
 
@@ -101,13 +101,23 @@
 - 计费项 `billingType` 支持 `ORDER_PERCENTAGE`（订单比例）、`ORDER_ATTRIBUTE`（单一订单金额属性）和 `ORDER_EXPRESSION`（订单属性表达式）。表达式保存在计费项 `orderExpression` 字段，仅允许受控订单金额属性、十进制数字、括号及 `+ - * /` 运算符；属性名为标识符（如 `pay_postage`），不支持函数或任意代码。运算遵循常规优先级和括号，除零或属性值为空时计费失败。表达式结果作为该明细的理论金额，并按两位小数四舍五入；既有订单结算快照不回算。
 - OpenAPI AdaPay 支付创建直接接收普通订单金额属性（如 `deductionPrice`、`boxFeeForPlatform`、`serviceFee`、`payPostage`、`freightPrice`），金额以人民币分传入；`discountAmount` 按普通订单语义由优惠券金额和抵扣金额计算。模板实际引用的属性按普通订单相同白名单求值，并复用同一模板选择及金额分配规则。详见[第三方支付 OpenAPI 契约](feature-docs/2026-11-02-third-party-payment-openapi/contract-changes.md#支付创建-dto)。
 
-## 外卖订单按日生成应收应付
+## 外卖与家政服务订单按日生成应收应付
 
-- 支付模块通过独立 Quartz 任务每日扫描前一自然日支付成功的外卖订单，按现有计费幂等规则生成应收应付；仅处理待评价/已完成且退款正常或已驳回的订单。失败记录可重试，已成功记录跳过。通用订单状态扫描任务已移除，非外卖订单不再由每日扫描任务兜底。
+- 支付模块通过现有独立 Quartz 任务每日扫描前一自然日的外卖及家政服务订单，按现有计费幂等规则生成应收应付；仅处理已支付、商城订单状态为待评价/已完成且退款正常或已驳回的订单。失败记录可重试，已成功记录跳过。
 - 定时任务参数按 `租户ID:商圈代码,商圈代码,租户ID:商圈代码` 填写；每个租户前缀后的商圈代码归属于该租户，直到下一个租户前缀。示例 `158:NT005,XTRJ001,156:NT005` 表示租户 158 扫描两个商圈、租户 156 扫描一个商圈。空参数扫描所有租户的全部商圈；租户前缀后不填代码时扫描该租户全部商圈。未列出的租户跳过。
-- 订单模块通过 `StoreShopQueryApi` 按指定租户上下文解析商圈代码对应的门店 ID，再由订单表 Lambda DSL 按支付时间及订单类型筛选，不向 Pay 模块暴露订单表或商圈表。
-- 新增 `OrderApi` 内部游标分页查询，按支付日期、外卖类型、支付/退款/订单状态及可选商圈代码筛选订单号，排除系统删除记录。
+- 外卖和家政服务候选都按共享商城订单 `get_time` 筛选前一自然日的本地时间区间。该口径不读取 Site 扩展表的 `site_start_time`，也不等同于 `pay_time` 或通用更新时间。
+- 通用 `OrderApi.listReceivablePayableOrderIds` 按显式 `StoreOrderTypeEnum` 列表游标查询共享商城订单；每日任务一次传入 `TAKEOUT` 与 `SITE`，共用相同的日期、租户、支付/退款/订单状态、系统删除、逻辑删除及可选商圈筛选。商城订单模块不需要访问 Site Mapper 或表。
+- `BillingOrderDataDTO` 返回共享订单 `StoreOrderTypeEnum`，未知存储值映射为 `UNKNOWN`。该枚举只描述订单类型；Pay 模块拥有应收应付支持集合并只为 `TAKEOUT`、`SITE` 计算。商城订单模块的候选筛选不承载应收应付类型规则。
+- Pay 的 `calculate` 与 `recalculate` 都校验共享订单已支付且类型属于 `TAKEOUT`/`SITE`；其他类型不生成、不重算应收应付。管理端重算接口返回 Pay 的实际重算结果。
+- 支付模块按统一的共享商城订单主键游标执行幂等生成；成功/处理中记录跳过，失败记录重试。候选查询由 OrderApi 按当前租户执行。
+- 现有 Quartz handler 标识保持不变以兼容已注册任务；任务显示名称/参数仍由生产运维配置管理。代码变更不会自动扩大任何租户的 `handler_param` 范围。
 - Flyway 注册 `takeoutReceivablePayableDailyJob`，默认每日 03:10 执行；租户及商圈范围通过 `handler_param` 配置。
+
+## 家政服务订单手动生成应收应付
+
+- 管理端单笔和批量入口沿用共享已支付、商城订单状态 `2/3`、未退款和未系统删除校验并委托 Pay 计算；Pay 仅为 `site` 与 `takeout` 类型生成，其它类型安全跳过。
+- 按支付时间和店铺批量生成/重算接口继续使用 `pay_time` 口径，不随每日家政服务日期口径变更。
+- 家政服务订单应收应付金额继续使用共享商城订单计费快照及店铺计费模板，不从 Site 扩展订单表推算金额。
 
 ## 按日期和店铺批量生成或重新生成应收应付
 
