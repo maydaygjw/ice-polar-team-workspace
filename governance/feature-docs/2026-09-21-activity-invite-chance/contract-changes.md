@@ -2,19 +2,21 @@
 
 ## 规则
 
-- 活动模板新增 `inviteRegistrationChance` 开关，默认关闭。
-- 开启后，新用户报名成功且请求带有推荐人时，若推荐人已报名同一期活动，推荐人的报名记录自动增加 1 次机会；开奖模式/即时抽奖模式将其作为 1 次抽奖机会，游戏模式将其作为 1 局三关游戏。
+- 活动模板提供 `inviteRewardEnabled` 总开关，默认关闭；开启后可分别配置邀请人机会、被邀请人机会、第三关邀请加时。
+- `inviterChanceEnabled` / `inviterChanceCount` 控制邀请人奖励。新用户报名成功且带有效推荐人时，推荐人已有效报名同一期活动则增加配置次数；旧模板通过迁移默认保持原有 +1 行为。
+- `inviteeChanceEnabled` / `inviteeChanceCount` 控制被邀请人奖励。被邀请人成功报名且带有效推荐关系时，报名记录增加配置次数。
+- `gameInviteTimeEnabled` 独立控制第三关加时，与机会奖励选项互不影响；仍只在游戏模式生效。
 - 推荐人不能是被推荐用户本人；推荐人未报名、报名无效或已开奖时，不增加机会。
 - 奖励使用期次生成时的模板快照，模板配置不会影响已生成期次。
 
 ## 接口字段
 
-- 管理端活动模板创建、更新请求和详情/分页响应增加 `inviteRegistrationChance`。
-- 用户端 `GET /app-api/activity/period/detail` 和 `latest` 响应增加 `inviteRegistrationChance`（Boolean），取该期次快照值；缺少快照时返回 `false`。
+- 管理端活动模板创建、更新请求和详情/分页响应增加上述字段；旧字段 `inviteRegistrationChance` 保留兼容。
+- 用户端 `GET /app-api/activity/period/detail` 和 `latest` 响应返回期次快照中的配置字段；旧期次缺少新字段时按 `inviteRegistrationChance` 兼容。
 - 用户端报名接口行为保持原路径和参数不变；符合条件时自动更新推荐人的 `drawChances`。游戏模式每局终局（失败或第三关通过）消耗 1 次机会；仍有剩余机会时，`POST /app-api/activity/period/game/start` 开始下一局，进行中的局重复调用继续原局。
 - H5 即时抽奖或游戏完成后，开关开启时在结果/游戏入口提示分享好友报名增加对应机会，复制分享链接时将提示文本与短链接一并复制。
 
 ## 权限与兼容性
 
 - 复用现有活动模板权限，不新增权限点。
-- 数据库升级历史模板默认关闭，未开启的活动行为保持不变。
+- 数据库迁移将历史模板及期次的旧邀请人开关映射为总开关和邀请人 +1 配置，并按既有加时参数初始化加时选项；历史行为保持不变。
