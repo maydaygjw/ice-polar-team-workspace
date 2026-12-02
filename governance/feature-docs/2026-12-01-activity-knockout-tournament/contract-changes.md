@@ -7,12 +7,16 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `gamePlayType` | `LEVEL \| KNOCKOUT` | 仅 `drawMode=3` 可使用；缺失按 `LEVEL` 兼容 |
-| `knockoutRoundConfigs` | array | `KNOCKOUT` 必填；每项含 `roundNo`、`deadlineOffsetMinutes`、`baseAttemptsPerPlayer`、`prizeId` |
-| `knockoutInviteChanceLimit` | integer | 单个参赛者本期通过邀请奖励获得的额外游戏次数上限；0 表示不设上限。邀请奖励开关关闭时不发放机会。只统计邀请人/被邀请人奖励次数，不含每轮基础机会 |
+| `cycleType` | integer | 保留既有按天/按周编码；新增自定义编码 |
+| `customRegistrationStartAt` / `customRegistrationEndAt` | datetime | 自定义周期报名起止时间；仅创建一个指定期次 |
+| `knockoutStageConfigs` | array | `KNOCKOUT` 必填；阶段键、每人基础机会、阶段开放时长；不含奖品 |
+| `knockoutPrizePlan` | array | 按晋级结果映射奖品；包含可选资格轮奖励和独立 `CHAMPION` 奖品 |
+| `knockoutMaxEntrants` | integer | 固定为 128；报名可超过该值，截止后按历史成绩筛选入围名单 |
+| `knockoutInviteChanceLimit` | integer | 单个参赛者本期通过邀请奖励获得的额外游戏次数上限；0 表示关闭邀请机会奖励。只统计邀请人/被邀请人奖励次数，不含每阶段基础机会 |
 
-`deadlineOffsetMinutes` 从该期 `registrationEndTime` 起算；第 1 轮偏移必须大于 0，之后严格递增。K 个轮次的最大报名人数为 `2^K`；非 0 的 `registrationLimit` 不得大于该值。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
+自定义报名时间须早于截止时间；按天/按周继续使用现有每日/每周规则。自定义周期只生成指定的一个期次，后续期次通过复制模板创建。阶段截止时间由阶段实际开放时间加配置时长计算。阶段键为资格轮及 `ROUND_OF_128/64/32/16/8/4/FINAL`；本期人数不足时未启用阶段不创建。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
 
-淘汰赛奖品配置应能覆盖最大可能晋级人数。后端校验 `prizeId` 属于当前租户、有效且与可发份数兼容；失败返回字段级业务错误，包括轮次序号和字段路径。
+报名截止后锁定有效报名者。若超过 128 人，按同租户、同游戏、当前期次前有效历史期次的个人最好成绩排名，通关关数降序、对应耗时升序，仍相同随机；无历史成绩者排在有历史成绩者之后并在其内部随机。排名及结果冻结到期次。非 2 的幂人数先生成资格轮，随机抽取对阵参与者并安排轮空，使晋级人数达到小于当前人数的最大 2 的幂，再进入标准淘汰阶段。奖品配置按晋级结果校验最大获奖人数，后端校验 `prizeId` 属于当前租户、有效且份数足够；失败返回字段级业务错误，包括阶段键/奖励键和字段路径。
 
 邀请奖励字段沿用现有 `inviteRewardEnabled`、`inviterChanceEnabled/count`、`inviteeChanceEnabled/count`、`gameInviteTimeEnabled`、`gameInviteTimeReferralCount`、`gameInviteTimeBonusSeconds`、`gameInviteTimeMaxBonusSeconds`、`gameInviteTimeNewcomerOnly`。这些配置在 `KNOCKOUT` 模式下复用同一推荐关系和有效报名规则；邀请额外机会复用 `drawChances/drawChancesUsed`，淘汰赛报名时该余额初始化为 0；游戏加时只改每次挑战的第三关时间，不改轮次截止时间。
 
@@ -23,14 +27,19 @@
 `GET /app-api/activity/period/detail` 与 `/latest` 响应增加：
 
 - `gamePlayType`：`LEVEL` 或 `KNOCKOUT`，旧期次缺失按 `LEVEL`。
-- `knockoutRoundConfigs`：淘汰赛公开赛程配置摘要（轮次序号、实际截止时间、基础机会数、奖励名称/图片）；不包含尚未产生的对阵和用户资料。
+- `knockoutStageConfigs`：淘汰赛公开阶段规则摘要（阶段键、开放时长、基础机会数）；实际截止时间在阶段开放后可查询。
+- `knockoutPrizePlan`：晋级结果和冠军奖品名称/图片摘要；不包含尚未产生的对阵和用户资料。
+- `knockoutMaxEntrants`：最多入围人数（128）。
+- `registrationStartAt` / `registrationEndAt`：该期实际报名起止日期时间。
 - `knockoutInviteChanceLimit`：淘汰赛邀请额外次数上限；旧期次返回 `0`。
 
-现有邀请加时字段继续返回；淘汰赛邀请机会继续通过既有 `drawChances`、`drawChancesUsed` 和 `remainingDrawChances` 返回，不增加专用响应字段。
+自定义报名周期在活动详情返回完整 `registrationStartAt`、`registrationEndAt`。现有邀请加时字段继续返回；淘汰赛邀请机会继续通过既有 `drawChances`、`drawChancesUsed` 和 `remainingDrawChances` 返回，不增加专用响应字段。
 
 ### 个人赛程
 
 新增登录接口：`GET /app-api/activity/period/knockout/my-schedule?periodId={id}`。按登录用户查当前租户有效报名；响应包括赛事状态、当前轮次、每轮个人赛果、本人对阵状态、对手微信昵称、截止时间、成绩和机会余额。对手微信昵称取企业微信客户联系人同步资料中的 `name`（外部联系人微信昵称）；无匹配联系人或昵称为空时显示“微信用户”，不得退回会员昵称、手机号或外部联系人 ID。接口不返回对手用户 ID、报名 ID、联系方式或其他对阵的私有信息。
+
+报名人数超过 128 且报名尚未截止时，响应可包含暂排名 `qualificationRank`、当前有效报名人数 `qualificationPopulation`、上限 `qualificationLimit`、历史最好成绩及 `qualificationStatus=PROVISIONAL`；这些字段只作提示。截止后返回冻结的正式排名、入围状态和最终历史成绩；未入围者不返回对阵。
 
 ### 游戏挑战接口
 
@@ -41,7 +50,7 @@
 
 ## 管理端期次赛程查询
 
-新增只读接口 `GET /admin-api/activity/period/knockout/matches`，参数包括 `periodId`、可选 `roundNo`、可选状态和分页参数。返回轮次、对阵双方微信昵称、轮空、当前状态、最佳成绩、胜者/结果原因、奖励发放/兑奖状态。昵称取企业微信客户联系人同步资料中的 `name`；缺失时使用“微信用户”，不得回退到会员昵称、手机号或外部联系人 ID。接口复用活动期次查询权限及现有商圈/部门数据权限，所有查询显式限定 `tenant_id` 和 `period_id`。
+新增只读接口 `GET /admin-api/activity/period/knockout/matches`，参数包括 `periodId`、可选 `stageKey`、可选状态和分页参数。返回轮次、对阵双方微信昵称、轮空、当前状态、最佳成绩、胜者/结果原因、奖励发放/兑奖状态。昵称取企业微信客户联系人同步资料中的 `name`；缺失时使用“微信用户”，不得回退到会员昵称、手机号或外部联系人 ID。接口复用活动期次查询权限及现有商圈/部门数据权限，所有查询显式限定 `tenant_id` 和 `period_id`。
 
 奖励发放异常使用现有错误/重试工作流；接口不得提供手工修改胜者或重排赛程操作。
 
@@ -49,11 +58,11 @@
 
 在 `backend/sql/migrations/` 增加一条高于当前最高版本的 Flyway 迁移（当前设计基线建议 `V2026120102__activity_knockout_tournament.sql`，实现前需重新检查版本）：
 
-1. `yshop_activity_template` 与 `yshop_activity_period_snapshot` 增加 `game_play_type`（默认 `LEVEL`）、`knockout_config`（淘汰赛轮次 JSON）、`knockout_invite_chance_limit`（默认 `0`）。快照写入完整轮次设置和本期已解析截止时间。
-2. 复用 `yshop_activity_registration.draw_chances/draw_chances_used` 管理邀请奖励机会，不新增淘汰赛邀请机会计数字段；淘汰赛报名时余额初始化为 `0`，邀请奖励按 `knockoutInviteChanceLimit` 原子封顶。每轮基础机会按该轮 `knockout_challenge` 记录统计，与邀请机会余额分开。
+1. `yshop_activity_template` 与 `yshop_activity_period_snapshot` 增加自定义报名日期字段、`game_play_type`（默认 `LEVEL`）、`knockout_stage_configs`、`knockout_prize_plan`、`knockout_max_entrants`（128）和 `knockout_invite_chance_limit`（默认 `0`）。快照写入完整阶段规则、奖品方案和本期已解析报名时间。
+2. 复用 `yshop_activity_registration.draw_chances/draw_chances_used` 管理邀请奖励机会，不新增淘汰赛邀请机会计数字段；淘汰赛报名时余额初始化为 `0`，邀请奖励按 `knockoutInviteChanceLimit` 原子封顶。每轮基础机会按该阶段 `knockout_challenge` 记录统计，与邀请机会余额分开。
 3. `yshop_activity_game_attempt` 增加可空 `knockout_challenge_id`，逐关游戏记录可追溯到一次淘汰赛完整挑战。
 4. `yshop_activity_winner` 增加奖励来源类型/来源 ID，并对非空淘汰赛来源建立唯一约束；每个晋级参赛条目至多一份本轮奖励。
-5. 新建 `yshop_activity_knockout_round`、`_match`、`_entry`、`_challenge` 四表。每表均含 `tenant_id`、必要的 `period_id`、创建/更新时间；字符列显式 `utf8mb4` / `utf8mb4_0900_ai_ci`。为期次/轮次状态和截止扫描、轮次对阵序号、对阵参赛者、挑战唯一标识增加查询/唯一索引。
+5. 新建 `yshop_activity_knockout_round`、`_match`、`_entry`、`_challenge` 及入围排名快照（或等效 entry 资格字段）。每表均含 `tenant_id`、必要的 `period_id`、创建/更新时间；字符列显式 `utf8mb4` / `utf8mb4_0900_ai_ci`。轮次表包含阶段键、阶段类型、人数、开放时间和截止时间；资格记录包含历史排名、历史成绩来源、入围状态和稳定随机结果。为期次/轮次状态和截止扫描、轮次对阵序号、对阵参赛者、挑战唯一标识增加查询/唯一索引。
 
 迁移仅新增字段和表，不修改历史值。应用回滚保留淘汰赛赛程、得分和中奖记录；不随应用回滚删除已部署迁移或历史派奖信息。
 

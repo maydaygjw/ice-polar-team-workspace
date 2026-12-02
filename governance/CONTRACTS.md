@@ -2,8 +2,8 @@
 
 ## 活动游戏淘汰赛（2026-12-01）
 
-- 游戏活动模板新增 `gamePlayType=LEVEL|KNOCKOUT`、淘汰赛逐轮配置和邀请奖励机会总上限；默认 `LEVEL` 兼容既有活动。淘汰赛赛程、个人赛程接口、挑战结算及管理端对阵查询契约见[活动游戏淘汰赛 Feature Contract](feature-docs/2026-12-01-activity-knockout-tournament/contract-changes.md)。
-- `knockoutInviteChanceLimit=0` 表示不设上限；关闭邀请奖励时不发放邀请机会。每轮基础机会独立累计，不计入该上限。
+- 游戏活动模板新增按天/按周/自定义报名周期；自定义期次保存明确的报名起止时间。淘汰赛模板使用阶段规则配置（每阶段机会数和开放时长）与独立奖品方案，最多入围 128 人；报名超额时按同租户同游戏的历史最好成绩筛选，非 2 的幂人数先生成资格轮。默认 `LEVEL` 兼容既有活动。详细的赛程、个人赛程接口、挑战结算及管理端对阵查询契约见[活动游戏淘汰赛 Feature Contract](feature-docs/2026-12-01-activity-knockout-tournament/contract-changes.md)。
+- `knockoutInviteChanceLimit=0` 表示关闭邀请机会奖励；邀请额外机会沿用 `drawChances/drawChancesUsed`，阶段基础机会独立累计且不计入该上限。阶段晋级奖励与冠军奖品独立配置。
 - 淘汰赛对阵资料中展示企业微信联系人同步的微信昵称；缺失时显示“微信用户”，不回退到会员昵称、手机号或外部联系人 ID。
 
 ## 活动奖品自助兑奖开关
