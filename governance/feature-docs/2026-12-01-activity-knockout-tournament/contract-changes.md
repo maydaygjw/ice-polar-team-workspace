@@ -9,14 +9,14 @@
 | `gamePlayType` | `LEVEL \| KNOCKOUT` | 仅 `drawMode=3` 可使用；缺失按 `LEVEL` 兼容 |
 | `cycleType` | integer | 保留既有按天/按周编码；新增自定义编码 |
 | `customRegistrationStartAt` / `customRegistrationEndAt` | datetime | 自定义周期报名起止时间；仅创建一个指定期次 |
-| `knockoutStageConfigs` | array | `KNOCKOUT` 必填；阶段键、每人基础机会、阶段开放时长；不含奖品 |
-| `knockoutPrizePlan` | array | 按晋级结果映射奖品；包含可选资格轮奖励和独立 `CHAMPION` 奖品 |
+| `knockoutStageConfigs` | array | `KNOCKOUT` 必填；包含 `ROUND_OF_128/64/32/16/8/4/FINAL` 七个阶段键、每人基础机会和阶段开放时长；不含奖品 |
+| `knockoutPrizePlan` | array | 在活动奖品步骤按晋级结果映射奖品；包含各标准阶段晋级奖励和独立 `CHAMPION` 奖品，不包含资格轮奖励 |
 | `knockoutMaxEntrants` | integer | 固定为 128；报名可超过该值，截止后按历史成绩筛选入围名单 |
 | `knockoutInviteChanceLimit` | integer | 单个参赛者本期通过邀请奖励获得的额外游戏次数上限；0 表示关闭邀请机会奖励。只统计邀请人/被邀请人奖励次数，不含每阶段基础机会 |
 
-自定义报名时间须早于截止时间；按天/按周继续使用现有每日/每周规则。自定义周期只生成指定的一个期次，后续期次通过复制模板创建。阶段截止时间由阶段实际开放时间加配置时长计算。阶段键为资格轮及 `ROUND_OF_128/64/32/16/8/4/FINAL`；本期人数不足时未启用阶段不创建。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
+自定义报名时间须早于截止时间；按天/按周继续使用现有每日/每周规则。自定义周期只生成指定的一个期次，后续期次通过复制模板创建。阶段截止时间由阶段实际开放时间加配置时长计算。新模板阶段键为 `ROUND_OF_128/64/32/16/8/4/FINAL`；非 2 的幂人数按向上补齐后的首轮键编排（10 人使用 `ROUND_OF_16`，6 人轮空），本期人数不足时未启用阶段不创建。历史期次中已保存的 `QUALIFIER` 阶段和奖励键继续按原快照展示与结算。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
 
-报名截止后锁定有效报名者。若超过 128 人，按同租户、同游戏、当前期次前有效历史期次的个人最好成绩排名，通关关数降序、对应耗时升序，仍相同随机；无历史成绩者排在有历史成绩者之后并在其内部随机。排名及结果冻结到期次。非 2 的幂人数先生成资格轮，随机抽取对阵参与者并安排轮空，使晋级人数达到小于当前人数的最大 2 的幂，再进入标准淘汰阶段。奖品配置按晋级结果校验最大获奖人数，后端校验 `prizeId` 属于当前租户、有效且份数足够；失败返回字段级业务错误，包括阶段键/奖励键和字段路径。
+报名截止后锁定有效报名者。若超过 128 人，按同租户、同游戏、当前期次前有效历史期次的个人最好成绩排名，通关关数降序、对应耗时升序，仍相同随机；无历史成绩者排在有历史成绩者之后并在其内部随机。排名及结果冻结到期次。非 2 的幂人数直接生成向上补齐的首轮：例如 10 人进入 `16→8` 阶段，随机安排 4 人进行 2 场对阵、6 人轮空；轮空者自动晋级，和胜者组成 8 强。奖品配置在活动奖品步骤中按晋级结果设置，并按最大获奖人数校验；后端校验 `prizeId` 属于当前租户、有效且份数足够；失败返回字段级业务错误，包括阶段键/奖励键和字段路径。
 
 邀请奖励字段沿用现有 `inviteRewardEnabled`、`inviterChanceEnabled/count`、`inviteeChanceEnabled/count`、`gameInviteTimeEnabled`、`gameInviteTimeReferralCount`、`gameInviteTimeBonusSeconds`、`gameInviteTimeMaxBonusSeconds`、`gameInviteTimeNewcomerOnly`。这些配置在 `KNOCKOUT` 模式下复用同一推荐关系和有效报名规则；邀请额外机会复用 `drawChances/drawChancesUsed`，淘汰赛报名时该余额初始化为 0；游戏加时只改每次挑战的第三关时间，不改轮次截止时间。
 
