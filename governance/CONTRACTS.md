@@ -1,5 +1,11 @@
 # 跨模块接口契约索引
 
+## 活动游戏淘汰赛（2026-12-01）
+
+- 游戏活动模板新增 `gamePlayType=LEVEL|KNOCKOUT`、淘汰赛逐轮配置和邀请奖励机会总上限；默认 `LEVEL` 兼容既有活动。淘汰赛赛程、个人赛程接口、挑战结算及管理端对阵查询契约见[活动游戏淘汰赛 Feature Contract](feature-docs/2026-12-01-activity-knockout-tournament/contract-changes.md)。
+- `knockoutInviteChanceLimit=0` 表示不设上限；关闭邀请奖励时不发放邀请机会。每轮基础机会独立累计，不计入该上限。
+- 淘汰赛对阵资料中展示企业微信联系人同步的微信昵称；缺失时显示“微信用户”，不回退到会员昵称、手机号或外部联系人 ID。
+
 ## 活动奖品自助兑奖开关
 
 - 奖品库 `yshop_activity_prize`、期次奖品快照 `yshop_activity_period_prize` 及期次推荐阶梯快照 `yshop_activity_period_referral_tier` 新增 `self_claim_enabled`（默认 `1`，`OFFLINE_CLAIM` 固定为 `0`）。
