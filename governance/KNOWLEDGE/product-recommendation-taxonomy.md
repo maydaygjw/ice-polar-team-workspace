@@ -144,7 +144,11 @@
 | 核心食材组 | `standard_ingredients` | 谷物米面 `grains_rice_noodles`、猪肉 `pork`、牛羊肉 `beef_lamb`、禽肉 `poultry`、海鲜水产 `seafood_aquatic`、蛋奶乳制品 `egg_dairy`、蔬菜菌菇 `vegetables_mushrooms`、水果 `fruit`、豆制品坚果 `soy_nuts`、茶咖啡及饮品原料 `tea_coffee_beverage_base` |
 | 口味风味 | `taste_profile` | 咸香/酱香 `savory_sauce`、鲜香/清鲜 `fresh_umami`、香辣 `fragrant_spicy`、麻辣/椒麻 `mala_numbing_spicy`、酸辣 `sour_spicy`、酸甜 `sweet_sour`、甜香 `sweet_aroma`、清淡/原味 `light_original`、奶香/芝士 `creamy_cheesy`、果香/茶香/咖啡香 `fruity_tea_coffee` |
 | 价格区间 | `price_range` | 0–10 元 `0_10`、10–15 元 `10_15`、15–20 元 `15_20`、20–25 元 `20_25`、25–30 元 `25_30`、30–50 元 `30_50`、50–80 元 `50_80`、80–120 元 `80_120`、120–300 元 `120_300`、300 元以上 `300_plus` |
-| 消费场景 | `consumption_scene` | 早餐 `breakfast`、午餐 `lunch`、下午茶 `afternoon_tea`、晚餐 `dinner`、夜宵 `late_night`、独食简餐 `solo_meal`、办公工作餐 `office_meal`、家庭用餐 `family_meal`、聚餐多人 `group_dining`、约会庆祝 `date_celebration` |
+| 消费场景 | `consumption_scene` | 正餐 `main_meal`、下午茶 `afternoon_tea`、早餐 `breakfast`、夜宵 `late_night` |
+
+消费场景当前采用以上四个标准值，商品的 `consumption_scene` 为可多选数组。正餐包含午餐、晚餐等常规正餐时段，不再拆分午餐和晚餐；办公工作餐、家庭用餐、独食、聚餐等属于用餐对象或情境，不作为本字段枚举。若需表达这些维度，应另行定义属性，不得扩充或混用消费场景值。
+
+商品场景标签应依据商品内容、品类和可确认的经营信息判断其适配性，不应仅凭商品名称或固定时段强行标注。无法确认时使用空数组；单个标签可附带置信度。当前消费场景枚举版本为 `consumption-scene-v1`。
 
 上述标准分类用于商品与用户属性的统一匹配。具体的二级类目和食材叶子节点仍应回溯到前两节的标准 ID；商品可以同时拥有多个核心食材，并标记 `primary` 主食材和 `secondary` 辅助食材。
 
@@ -189,7 +193,7 @@
     "creamy_cheesy"
   ],
   "price_range": "10_15",
-  "consumption_scene": ["afternoon_tea", "office_meal"],
+  "consumption_scene": ["afternoon_tea"],
   "listed_at": "2026-08-01T10:00:00+08:00",
   "monthly_sales": 1280,
   "is_discounted": true,
