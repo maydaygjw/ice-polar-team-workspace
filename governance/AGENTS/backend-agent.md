@@ -31,6 +31,9 @@
 - 仅当 DSL 无法清楚表达，或确有复杂联表/聚合、数据库专属能力、经验证的性能需求时，才编写 SQL；SQL 必须写在 Mapper XML 中，并说明使用原因。禁止使用 SQL 注解，也禁止在 Java 代码中编写、拼接或内嵌 SQL。
 - 数据库变更脚本统一放在 `backend/sql/migrations/`，遵循目录现有命名约定；同一特性的增量合并到同一脚本，不直接修改基线 SQL。
 - MySQL 字符字段遵循[系统架构数据库 Schema 契约](../ARCHITECTURE.md)：新表显式声明 `utf8mb4` / `utf8mb4_0900_ai_ci`；关联或唯一约束涉及的同一业务标识字段须保持一致。已有字段调整必须通过 Flyway 迁移，并完成契约要求的兼容性和索引预检。
+- **DO 基类与表结构必须一致**：MyBatis-Plus 实体继承 `BaseDO` 时，表必须包含其持久化基类字段 `create_time`、`update_time`、`creator`、`updater`、`deleted`；继承 `TenantBaseDO` 时还必须包含 `tenant_id`。按当前约定，审计用户字段使用 `VARCHAR(64)`，租户编号使用 `BIGINT`。`BaseMapper` 等自动生成的查询会将实体继承字段加入列清单，即使业务代码没有显式读取这些字段，缺列也会在运行时触发 `Unknown column`。
+- **新表迁移要核对完整继承字段**：编写 `CREATE TABLE` 前检查实体继承链及字段映射，将实体字段、基类字段和 DDL 列逐项对照；只有通过 `@TableField(exist = false)` 等明确声明为非持久化的字段才不要求建列。表结构不能满足基类约定时，应调整实体映射或表设计，不能依赖忽略查询异常。
+- **迁移后核验实际 Schema**：针对新增表或实体字段变更，除检查迁移脚本外，还要在目标数据库核对 `information_schema.COLUMNS` 中的实际列，并确认 Flyway 迁移状态。若迁移已在任何环境成功执行，Schema 修正须新增向前兼容迁移；同步更新受影响的测试 fixture。已成功执行的 Flyway 迁移不得原地修改，也不得通过删除历史记录掩盖差异。
 - 对象转换或批量赋值优先使用 `BeanUtils`（`co.yixiang.yshop.framework.common.util.object.BeanUtils`）等属性拷贝工具，避免冗长的逐字段 setter。字段来自多个异源对象或需要特殊映射时，可手写赋值。
 
 ## 外部调用与日志安全
