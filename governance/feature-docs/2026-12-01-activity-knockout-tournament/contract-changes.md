@@ -8,13 +8,13 @@
 |---|---|---|
 | `gamePlayType` | `LEVEL \| KNOCKOUT` | 仅 `drawMode=3` 可使用；缺失按 `LEVEL` 兼容 |
 | `cycleType` | integer | 保留既有按天/按周编码；新增自定义编码 |
-| `customRegistrationStartAt` / `customRegistrationEndAt` | datetime | 自定义周期报名起止时间；仅创建一个指定期次 |
+| `customRegistrationStartAt` / `customRegistrationEndAt` | datetime nullable | 旧模板自定义日期兼容字段；新模板可不填，期次起止时间在生成期次时提交 |
 | `knockoutStageConfigs` | array | `KNOCKOUT` 必填；包含 `ROUND_OF_128/64/32/16/8/4/FINAL` 七个阶段键、每人基础机会和阶段开放时长；不含奖品 |
 | `knockoutPrizePlan` | array | 在活动奖品步骤按晋级结果映射奖品；包含各标准阶段晋级奖励和独立 `CHAMPION` 奖品，不包含资格轮奖励 |
 | `knockoutMaxEntrants` | integer | 固定为 128；报名可超过该值，截止后按历史成绩筛选入围名单 |
 | `knockoutInviteChanceLimit` | integer | 单个参赛者本期通过邀请奖励获得的额外游戏次数上限；0 表示关闭邀请机会奖励。只统计邀请人/被邀请人奖励次数，不含每阶段基础机会 |
 
-自定义报名时间须早于截止时间；按天/按周继续使用现有每日/每周规则。自定义周期只生成指定的一个期次，后续期次通过复制模板创建。阶段截止时间由阶段实际开放时间加配置时长计算。新模板阶段键为 `ROUND_OF_128/64/32/16/8/4/FINAL`；非 2 的幂人数按向上补齐后的首轮键编排（10 人使用 `ROUND_OF_16`，6 人轮空），本期人数不足时未启用阶段不创建。历史期次中已保存的 `QUALIFIER` 阶段和奖励键继续按原快照展示与结算。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
+自定义周期模板 create/update 中起止字段可同时为空或同时提供；只提供一个字段、或开始不早于截止时拒绝。生成期次接口为 `POST /admin-api/activity/period/generate?templateId={id}&occurrence=1&registrationStartTime={yyyy-MM-dd HH:mm:ss}&registrationEndTime={yyyy-MM-dd HH:mm:ss}`；自定义周期需要有效起止时间，新管理端在生成期次对话框提交。旧客户端未传起止时间时，仅当模板保存了兼容日期才可生成。相同模板/日期重复生成且时间相同时幂等返回原期次；同日期传不同时间返回期次日期冲突错误。按天/按周继续使用现有每日/每周规则。期次快照固化实际报名时间。阶段截止时间由阶段实际开放时间加配置时长计算。新模板阶段键为 `ROUND_OF_128/64/32/16/8/4/FINAL`；非 2 的幂人数按向上补齐后的首轮键编排（10 人使用 `ROUND_OF_16`，6 人轮空），本期人数不足时未启用阶段不创建。历史期次中已保存的 `QUALIFIER` 阶段和奖励键继续按原快照展示与结算。请求不支持 `drawMode!=3` 携带非默认淘汰赛配置。
 
 报名截止后锁定有效报名者。若超过 128 人，按同租户、同游戏、当前期次前有效历史期次的个人最好成绩排名，通关关数降序、对应耗时升序，仍相同随机；无历史成绩者排在有历史成绩者之后并在其内部随机。排名及结果冻结到期次。非 2 的幂人数直接生成向上补齐的首轮：例如 10 人进入 `16→8` 阶段，随机安排 4 人进行 2 场对阵、6 人轮空；轮空者自动晋级，和胜者组成 8 强。奖品配置在活动奖品步骤中按晋级结果设置，并按最大获奖人数校验；后端校验 `prizeId` 属于当前租户、有效且份数足够；失败返回字段级业务错误，包括阶段键/奖励键和字段路径。
 
@@ -58,7 +58,7 @@
 
 在 `backend/sql/migrations/` 增加一条高于当前最高版本的 Flyway 迁移（当前设计基线建议 `V2026120102__activity_knockout_tournament.sql`，实现前需重新检查版本）：
 
-1. `yshop_activity_template` 与 `yshop_activity_period_snapshot` 增加自定义报名日期字段、`game_play_type`（默认 `LEVEL`）、`knockout_stage_configs`、`knockout_prize_plan`、`knockout_max_entrants`（128）和 `knockout_invite_chance_limit`（默认 `0`）。快照写入完整阶段规则、奖品方案和本期已解析报名时间。
+1. 模板已有的自定义报名日期字段保留为 nullable 兼容字段；新模板无需填写，期次快照保存生成期次时确定的报名时间。`yshop_activity_template` 与 `yshop_activity_period_snapshot` 还包括 `game_play_type`（默认 `LEVEL`）、`knockout_stage_configs`、`knockout_prize_plan`、`knockout_max_entrants`（128）和 `knockout_invite_chance_limit`（默认 `0`）。快照写入完整阶段规则和奖品方案。
 2. 复用 `yshop_activity_registration.draw_chances/draw_chances_used` 管理邀请奖励机会，不新增淘汰赛邀请机会计数字段；淘汰赛报名时余额初始化为 `0`，邀请奖励按 `knockoutInviteChanceLimit` 原子封顶。每轮基础机会按该阶段 `knockout_challenge` 记录统计，与邀请机会余额分开。
 3. `yshop_activity_game_attempt` 增加可空 `knockout_challenge_id`，逐关游戏记录可追溯到一次淘汰赛完整挑战。
 4. `yshop_activity_winner` 增加奖励来源类型/来源 ID，并对非空淘汰赛来源建立唯一约束；每个晋级参赛条目至多一份本轮奖励。
