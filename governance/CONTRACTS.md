@@ -407,11 +407,11 @@
 
 ## 活动游戏会员标签与游戏难度、关卡进度回写
 
-- 游戏结束时，按当前租户、会员和游戏代码汇总已结束局数及历史最佳通关关数，计算唯一游戏标签：最佳通过第 3 关为“游戏达人”；未通过第 3 关且已结束至少 3 局为“游戏手残党”；不足 3 局且最佳只通过 0–1 关为“游戏小白”；其他已完成游戏的情况为“游戏路人”。未完成游戏时不打标签。
+- 游戏结束时，按当前租户、会员和游戏代码统计已参与的不同期次，每个期次只计一次；第三关通过期次数 ÷ 参与期次数达到 20%（含）时标为“高手”，否则标为“路人”。暂不设置“菜鸟”；没有游戏标签的会员按“路人”处理。
 - 游戏标签枚举位于 `yshop-module-activity-api`，提供稳定代码、显示名称及分类规则，供其他后端模块引用。
 - 活动模块通过 `MemberUserApi.replaceUserTagInGroup(userId, groupName, tagName)` 写入会员标签，并通过 `MemberUserApi.getUserTagInGroup` / `getUserTagsInGroup` 按当前租户读取“游戏标签”分组标签；替换仅影响指定分组，保留其他分组标签。
-- 游戏标签仅使用同一 `game_code` 的游戏记录；每次终局按累计已结束局数和历史最佳成绩重新计算，以一个标签替换游戏标签分组内的旧标签。存量已完赛会员由迁移 `V2026112803` 按其最近完赛游戏的累计局数与历史最佳通关关数幂等回填至“游戏标签”分组。
-- 游戏模式活动模板新增 `gameDifficultyConfig`（含无标签默认难度 `defaultDifficulty` 及四种游戏标签对应的 `low` / `medium` / `high` 难度，新建模板统一默认 `medium`），生成期次时快照至 `yshop_activity_period_snapshot.game_difficulty_config`；非游戏模式保存时清空。
+- 游戏标签仅使用同一 `game_code` 的游戏记录；每次终局按不同期次的第三关通过率重新计算，以一个标签替换游戏标签分组内的旧标签。存量标签由迁移 `V2026120403` 按新规则回填，标签定义仅保留“高手”和“路人”。
+- 游戏模式活动模板新增 `gameDifficultyConfig`（含“高手”“路人”两种标签对应的 `low` / `medium` / `high` 难度；无标签会员按“路人”匹配；新建模板统一默认 `medium`），生成期次时快照至 `yshop_activity_period_snapshot.game_difficulty_config`；非游戏模式保存时清空。
 - `POST /app-api/activity/period/game/start` 读取当前会员的“游戏标签”与期次难度快照，计算并返回实际生效难度 `difficulty`（`low` | `medium` | `high`），不向 C 端暴露会员标签名称；H5 跳转远程游戏时附加 `difficulty` 参数（仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示）。
 - 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。
 - 管理端报名记录分页 `GET /admin-api/activity/registration/page` 及导出补充返回会员当前游戏标签与最近闯关进度摘要，供后台查看与分析。
