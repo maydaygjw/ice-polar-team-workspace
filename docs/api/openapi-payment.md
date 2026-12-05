@@ -4,6 +4,21 @@
 
 第三方后端通过本 API 创建和管理支付单；付款人通过所选渠道完成付款。平台不提供托管收银页面，第三方不需要维护支付商户密钥或证书。
 
+## 接口索引
+
+| 接口 | 用途 | Scope |
+|---|---|---|
+| `POST /open-api/oauth2/token` | 获取访问令牌 | — |
+| `POST /open-api/v1/payments` | 创建支付单 | `payment` |
+| `GET /open-api/v1/payments/{paymentId}` | 按平台支付单号查询 | `payment` |
+| `GET /open-api/v1/payments/by-client-order/{clientOrderNo}` | 按第三方订单号查询 | `payment` |
+| `POST /open-api/v1/payments/by-client-order/{clientOrderNo}/settle` | 主动结算 AdaPay 支付单 | `payment` |
+| `POST /open-api/v1/payments/{paymentId}/refund` | 申请全额退款 | `payment` |
+| `POST /open-api/v1/profit-recipients/sync` | 同步 AdaPay 分账收款人 | `payment` |
+| `POST /open-api/v1/profit-recipients/sync-if-necessary` | 本地不存在时同步并绑定店铺 | `payment` |
+| `GET /open-api/v1/profit-recipients/by-member/{memberId}` | 按 Member ID 查询本地收款人 | `payment` |
+| `POST /open-api/v1/payments/transfers` | 向用户发起微信商家转账 | `payment` |
+
 ## 接入前准备
 
 平台管理员需要完成以下配置：
