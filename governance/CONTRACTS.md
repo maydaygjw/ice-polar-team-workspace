@@ -420,3 +420,7 @@
 ## 用户画像商品推荐
 
 - 管理后台 `GET /admin-api/member/recommend-profile/recommendations?userId={id}` 复用 `member:recommend-profile:query` 权限，在当前租户和用户主商圈的已入池商品中按固定画像相似度计算并返回最多 30 条；按分数、销量和商品 ID 稳定排序。首版不调用 LLM、不做回测调参。字段、候选条件、维度权重和解释信息见[用户画像商品推荐契约](feature-docs/2026-12-05-profile-product-recommendations/contract-changes.md)。
+
+## 商品画像销量与创建时间
+
+- 商品画像分页、详情响应新增 `sales7d`、`sales30d` 和 `productCreateTime`；原 `salesSnapshot` 仍是入池时累计销量快照。周/月销量分别按滚动近 7×24 小时、30×24 小时的已支付未退款商品件数统计，由每天 02:00 的多租户任务重算，过期订单销量随重算清零。`productCreateTime` 是商品 `create_time`，不承诺等于首次上架时间；完整口径、订单 API 和迁移见[商品画像销量契约](feature-docs/2026-12-05-product-profile-sales/contract-changes.md)。
