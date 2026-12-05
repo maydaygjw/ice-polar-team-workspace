@@ -416,3 +416,7 @@
 - `POST /app-api/activity/period/game/start` 读取当前会员的“游戏标签”与期次难度快照，计算并返回实际生效难度 `difficulty`（`low` | `medium` | `high`），不向 C 端暴露会员标签名称；H5 跳转远程游戏时附加 `difficulty` 参数（仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示）。
 - 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。
 - 管理端报名记录分页 `GET /admin-api/activity/registration/page` 及导出补充返回会员当前游戏标签与最近闯关进度摘要，供后台查看与分析。
+
+## 用户画像商品推荐
+
+- 管理后台 `GET /admin-api/member/recommend-profile/recommendations?userId={id}` 复用 `member:recommend-profile:query` 权限，在当前租户和用户主商圈的已入池商品中按固定画像相似度计算并返回最多 30 条；按分数、销量和商品 ID 稳定排序。首版不调用 LLM、不做回测调参。字段、候选条件、维度权重和解释信息见[用户画像商品推荐契约](feature-docs/2026-12-05-profile-product-recommendations/contract-changes.md)。
