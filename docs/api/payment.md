@@ -20,6 +20,17 @@
 
 支付模块的内部 `PayOrderApi` 不属于前端接口，客户端不要直接调用支付模块内部地址。
 
+## 接口索引
+
+| 接口 | 用途 | 调用方 |
+|---|---|---|
+| `POST /app-api/order/pay` | 发起订单支付 | 小程序、公众号、H5 |
+| `GET /app-api/order/detail/{key}` | 查询支付和退款后的订单状态 | 小程序、公众号、H5 |
+| `POST /app-api/order/refund` | 提交订单退款申请 | 小程序、公众号、H5 |
+| `/app-api/order/notify/payBack{detailsId}.json` | 支付渠道回调 | 支付渠道服务端 |
+| `POST /admin-api/pay/user-transfer/refresh` | 刷新微信转账状态 | 管理后台 |
+| `GET /app-api/pay/member-transfer/page` | 查询当前会员的打款记录 | 小程序、公众号、H5 |
+
 ## 支付流程
 
 ```text
