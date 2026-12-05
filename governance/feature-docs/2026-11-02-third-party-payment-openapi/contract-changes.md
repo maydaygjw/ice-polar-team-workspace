@@ -76,7 +76,8 @@
 - AppID、商户号、商户密钥、转账场景 ID、场景报备信息及 `notifyUrl` 均由平台读取当前租户微信支付配置，不接受调用方覆盖。商家转账能力、场景报备或转账开关未配置时拒绝发起。
 - 响应包括 `clientOrderNo`、`outBillNo`、`transferBillNo`、`amount`、`currency`、`state`、`appId`、`mchId` 和 `packageInfo`。`clientOrderNo` 是第三方业务单号；当前实现中它原样复用为微信 `out_bill_no`，故 `outBillNo` 响应字段与之相同。`packageInfo` 供第三方小程序调用微信用户确认收款能力；接口受理和返回 `packageInfo` 均不表示到账。为支持相同请求幂等重试恢复原响应，`packageInfo` 仅短期保存并在有效期后清理。
 - `state` 复用平台商家转账状态：`ACCEPTED`、`PROCESSING`、`WAIT_USER_CONFIRM`、`TRANSFERING`、`SUCCESS`、`FAIL`、`CANCELING`、`CANCELLED`。仅 `SUCCESS` 表示到账成功；失败/撤销终态由 Webhook 通知。
-- 本期只提供转账发起接口，不提供独立查询或撤销接口；最终状态通过下文定义的 Webhook 通知。
+- `GET /open-api/v1/payments/transfers` 提供当前 OAuth client 的本地转账记录分页列表，要求 `payment` scope；按创建时间、记录 ID 倒序，支持 `pageNo`、`pageSize`、精确 `clientOrderNo` 和 `state` 筛选。查询与总数均由 client 数据权限拦截器追加 token 对应的 `client_id` 条件，并显式按 token 租户隔离；缺少 client 身份时拒绝访问。接口返回 `clientOrderNo`、`outBillNo`、`transferBillNo`、`amount`（人民币分）、`currency`（固定 `CNY`）、`state`、`transferRemark`、`failReason`、`createTime`、`updateTime`，不返回 OpenID 或 `packageInfo`。查询使用本地状态，不调用微信查单；状态由回调或平台查单流程更新。
+- 本期不提供独立撤销接口；最终状态也可通过下文定义的 Webhook 通知。
 
 ### 查询 DTO
 

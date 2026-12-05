@@ -18,6 +18,7 @@
 | `POST /open-api/v1/profit-recipients/sync-if-necessary` | 本地不存在时同步并绑定店铺 | `payment` |
 | `GET /open-api/v1/profit-recipients/by-member/{memberId}` | 按 Member ID 查询本地收款人 | `payment` |
 | `POST /open-api/v1/payments/transfers` | 向用户发起微信商家转账 | `payment` |
+| `GET /open-api/v1/payments/transfers` | 分页查询当前 client 的转账记录 | `payment` |
 
 ## 接入前准备
 
@@ -423,6 +424,53 @@ Content-Type: application/json
 ```
 
 成功响应包含 `clientOrderNo`、微信返回的 `outBillNo`、`transferBillNo`、`state`、`createTime` 和 `packageInfo`。当前 `outBillNo` 与 `clientOrderNo` 相同。微信可能要求用户确认收款；接口受理或返回 `packageInfo` 不代表款项已到账。最终状态以后端查单/微信转账通知为准。网络超时或结果未知时，必须用相同 `clientOrderNo` 重试，不得换单号重复打款。转账记录会写入统一用户转账明细，可在平台现有查询能力中查看。
+
+## 查询转账记录列表
+
+`GET /open-api/v1/payments/transfers`
+
+需要 `payment` scope。接口分页返回当前 OAuth client 发起的转账记录，按创建时间、记录 ID 倒序。查询本地已保存状态，不会对列表中的每笔记录逐一调用微信查单；状态由微信回调或平台查单流程更新。
+
+| Query 参数 | 类型 | 必填 | 说明 |
+|---|---|:---:|---|
+| `pageNo` | integer | 否 | 页码，从 1 开始，默认 `1` |
+| `pageSize` | integer | 否 | 每页条数，默认 `10`，最大 `100` |
+| `clientOrderNo` | string | 否 | 精确筛选第三方转账业务单号 |
+| `state` | string | 否 | 按转账状态精确筛选 |
+
+`clientId` 和租户 ID 从访问令牌读取，不接受请求参数覆盖。服务端通过数据权限 SQL 拦截器按当前 `clientId` 限制列表和总数；其他 client 的记录按不可见处理。响应不含 OpenID、`packageInfo` 或商户凭据。
+
+```http
+GET /open-api/v1/payments/transfers?pageNo=1&pageSize=10&state=SUCCESS
+Authorization: Bearer <access-token>
+tenant-id: 1001
+```
+
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "list": [
+      {
+        "clientOrderNo": "transfer-20261107-001",
+        "outBillNo": "transfer-20261107-001",
+        "transferBillNo": "wx-transfer-bill-no",
+        "amount": 1000,
+        "currency": "CNY",
+        "state": "SUCCESS",
+        "transferRemark": "活动奖励",
+        "failReason": null,
+        "createTime": "2026-11-07T10:15:30+08:00",
+        "updateTime": "2026-11-07T10:16:12+08:00"
+      }
+    ],
+    "total": 1
+  }
+}
+```
+
+`amount` 单位为人民币分。`UNKNOWN` 表示本地记录尚未从不确定的请求结果中确认最终状态；其余状态沿用微信商家转账状态。
 
 ## 状态字段
 

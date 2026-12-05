@@ -44,6 +44,7 @@
 ## 第三方支付 OpenAPI 转账
 
 - `POST /open-api/v1/payments/transfers` 请求以 `clientOrderNo` 表示第三方转账业务单号，保持与支付 OpenAPI 一致；响应返回 `clientOrderNo`，微信商户单号作为平台/渠道字段 `outBillNo`。同一租户和客户端内该标识唯一，并继续复用为微信 `out_bill_no`，相同请求重试保持幂等。
+- 新增 `GET /open-api/v1/payments/transfers` 分页查询当前 OAuth client 发起的转账记录，要求 `payment` scope。请求支持 `pageNo`（默认 1）、`pageSize`（默认 10，最大 100），以及可选的精确 `clientOrderNo` 和 `state` 筛选；按创建时间、记录 ID 倒序。`clientId` 和租户 ID 从当前 token 获取，不接受调用方传入；仅返回 `client_order_no` 非空的转账记录。查询规则通过 `@DataPermission` 选择 client 数据权限规则，由数据权限 SQL 拦截器向列表与总数查询注入 `client_id` 条件。响应字段为 `clientOrderNo`、`outBillNo`、`transferBillNo`、`amount`（人民币分）、`currency`（`CNY`）、`state`、`transferRemark`、`failReason`、`createTime`、`updateTime`；不返回 OpenID 或 `packageInfo`。接口读取本地记录，不逐条调用微信查单，状态由转账回调及既有查单流程更新。
 - 转账终态 Webhook 复用支付 Webhook outbox 和配置地址；事件类型为 `transfer.succeeded`、`transfer.failed`、`transfer.cancelled`。通用转账 JSON 包含 `eventId`、`eventType`、`clientOrderNo`、`outBillNo`、`transferBillNo`、`state`、`amount`（人民币分）、`currency`、`occurredAt`。不含 OpenID、`packageInfo` 或渠道凭据；按 `X-OpenAPI-Event-Id` / `eventId` 去重，投递和重试规则与支付事件一致。
 - 微信转账回调及查单状态变更幂等更新统一转账记录；终态变化为 OpenAPI 转账单创建唯一 outbox 事件并投递到当前租户支付配置的 OpenAPI Webhook 地址。详见[第三方支付 OpenAPI 契约](feature-docs/2026-11-02-third-party-payment-openapi/contract-changes.md#商家转账-dto)。
 
