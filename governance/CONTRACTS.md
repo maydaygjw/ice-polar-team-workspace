@@ -423,4 +423,4 @@
 
 ## 商品画像销量与创建时间
 
-- 商品画像分页、详情响应新增 `sales7d`、`sales30d` 和 `productCreateTime`；原 `salesSnapshot` 仍是入池时累计销量快照。周/月销量分别按滚动近 7×24 小时、30×24 小时的已支付未退款商品件数统计，由每天 02:00 的多租户任务重算，过期订单销量随重算清零。`productCreateTime` 是商品 `create_time`，不承诺等于首次上架时间；完整口径、订单 API 和迁移见[商品画像销量契约](feature-docs/2026-12-05-product-profile-sales/contract-changes.md)。
+- 商品画像分页、详情响应提供商品 `sales7d`、`sales30d`、店铺 `shopSales7d`、`shopSales30d` 和 `productCreateTime`；原 `salesSnapshot` 仍是入池时累计销量快照。商品和店铺周/月销量分别按滚动近 7×24 小时、30×24 小时的已支付未退款商品件数统计，由每天 02:00 的多租户任务统一重算，过期订单销量随重算清零；店铺销量按订单 `shop_id` 汇总该店所有订单商品明细件数，并在该店商品画像行重复展示。`productCreateTime` 是商品 `create_time`，不承诺等于首次上架时间；完整口径、订单 API 和迁移见[商品画像销量契约](feature-docs/2026-12-05-product-profile-sales/contract-changes.md)。
