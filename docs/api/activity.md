@@ -508,7 +508,7 @@ GET /app-api/activity/period/open-list?regionCode=HZ001
 tenant-id: <tenant-id>
 ```
 
-无需登录。`regionCode` 为必填的商圈编码，查询当前租户下启用的商圈。
+无需登录。`regionCode` 为必填的商圈编码，只能查询当前租户下已启用的商圈；商圈编码不存在或已停用时，返回“活动商圈不存在或已停用”的业务错误。
 
 返回当前租户和商圈内报名入口已开放（`registrationOpen=true`）且尚未结束的活动期次。报名定时任务和后台手动操作均可控制入口开关。列表按报名截止时间升序排列，截止时间相同的期次按 `id` 升序排列。无符合条件的期次时，`data` 为 `[]`。
 
@@ -518,16 +518,41 @@ tenant-id: <tenant-id>
 | `templateId` | long | 活动模板 ID |
 | `businessRegionId` | long | 活动商圈 ID |
 | `title` | string | 活动标题 |
-| `content` | string | 活动正文富文本 HTML |
-| `coverImage` | string | 活动主图 URL |
-| `backgroundImage` | string | 活动页面背景图 URL |
+| `content` | string \| null | 活动正文富文本 HTML |
+| `coverImage` | string \| null | 活动主图 URL |
+| `backgroundImage` | string \| null | 活动页面背景图 URL |
 | `promoteImages` | string[] | 活动宣传图 URL 列表 |
 | `registrationStartTime` | long | 计划报名开始时间，Unix 毫秒时间戳 |
 | `registrationEndTime` | long | 计划报名截止时间，Unix 毫秒时间戳 |
 | `registrationCount` | int | 已报名人数 |
 | `registrationLimit` | int | 报名人数上限，`0` 表示不限 |
 
-标题、正文、主图、背景图和宣传图列表优先取期次快照。历史期次缺少快照时，从活动模板读取展示信息。每位用户能否报名仍由报名接口校验名额和报名条件。
+标题、正文、主图、背景图和宣传图列表取期次快照；历史期次没有快照记录时，从活动模板读取展示信息。正文和图片字段可能为空，宣传图列表无内容时返回空数组。每位用户能否报名仍由报名接口校验名额和报名条件。
+
+响应示例：
+
+```json
+{
+  "code": 0,
+  "data": [
+    {
+      "id": 123,
+      "templateId": 12,
+      "businessRegionId": 1001,
+      "title": "周五霸王餐",
+      "content": "<h2>活动说明</h2><p>到店参与活动</p>",
+      "coverImage": "https://cdn.example.com/activity-cover.png",
+      "backgroundImage": "https://cdn.example.com/activity-background.png",
+      "promoteImages": ["https://cdn.example.com/activity-promo.png"],
+      "registrationStartTime": 1789660800000,
+      "registrationEndTime": 1789740000000,
+      "registrationCount": 15,
+      "registrationLimit": 100
+    }
+  ],
+  "msg": ""
+}
+```
 
 ### 查询活动详情 `GET /app-api/activity/period/detail`
 
