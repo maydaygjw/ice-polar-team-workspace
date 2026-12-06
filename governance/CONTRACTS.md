@@ -319,7 +319,7 @@
 - [活动抽奖次数与中奖限制](feature-docs/2026-09-13-activity-management/contract-changes.md)：报名默认 1 次抽奖机会，支持后台和用户端增加次数，并支持按活动限制每人最多中奖一次；用户端报名身份从登录态解析，不再由客户端传入当前用户 `externalUserId`。
 - [活动报名订单条件](feature-docs/2026-09-13-activity-management/contract-changes.md)：报名条件支持按配置天数判断会员在 N 天内是否有已确认订单；当前外部订单接口仅支持 1 天；同一条件类型可配置多个条件实例。
 - [活动推荐报名查询](feature-docs/2026-09-13-activity-management/contract-changes.md)：用户端支持按活动期次查询当前登录用户推荐的有效报名记录。
-- [商圈开放活动列表](../docs/api/activity.md#查询商圈开放活动)：`GET /app-api/activity/period/open-list` 接收必填的 `businessRegionId`，无需会员登录，按 `tenant-id` 隔离。返回报名入口已开放且尚未结束的活动期次摘要，按报名截止时间、期次 ID 升序排列，无匹配项时返回空数组。
+- [商圈开放活动列表](../docs/api/activity.md#查询商圈开放活动)：`GET /app-api/activity/period/open-list` 接收必填的 `regionCode`（当前租户启用商圈编码），无需会员登录，按 `tenant-id` 隔离。返回报名入口已开放且尚未结束的活动期次，包含活动正文 HTML、主图、宣传图列表和背景图，按报名截止时间、期次 ID 升序排列，无匹配项时返回空数组。
 - [活动报名条件分类与说明编辑](feature-docs/2026-09-17-activity-management-refactor/contract-changes.md)：报名条件分为内置和扩展两类，支持按租户编辑条件说明。
 - [活动报名条件实例管理](feature-docs/2026-09-18-activity-condition-instance-management/contract-changes.md)：条件类型由后端注册，租户可管理带参数的条件实例，并按模板引用阻止删除。
 - [活动模板奖品回显](feature-docs/2026-09-13-activity-management/contract-changes.md)：管理端活动模板详情和分页响应返回 `prizes`，用于编辑表单回显模板奖品配置；实际份数允许为 `0`，表示该奖品无可发放库存。

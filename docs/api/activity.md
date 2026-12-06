@@ -46,7 +46,7 @@
 |------|------|:---:|------|
 | GET | `/app-api/activity/period/detail?periodId={id}` | 否 | 查询活动期次详情 |
 | GET | `/app-api/activity/period/latest?templateId={id}` | 否 | 查询指定活动最近期次详情 |
-| GET | `/app-api/activity/period/open-list?businessRegionId={id}` | 否 | 查询指定商圈当前开放报名的活动期次 |
+| GET | `/app-api/activity/period/open-list?regionCode={code}` | 否 | 查询指定商圈当前开放报名的活动期次 |
 | POST | `/app-api/activity/registration/create?periodId={id}` | 是 | 当前登录用户报名活动 |
 | POST | `/app-api/activity/period/draw` | 是 | 抽奖模式即时抽奖，报名后直接返回结果 |
 | GET | `/app-api/activity/period/my-result?periodId={id}` | 是 | 查询当前用户报名和中奖结果 |
@@ -504,11 +504,11 @@ Query 参数同中奖记录分页查询。接口返回 Excel 文件；服务端�
 ### 查询商圈开放活动
 
 ```http
-GET /app-api/activity/period/open-list?businessRegionId=1001
+GET /app-api/activity/period/open-list?regionCode=HZ001
 tenant-id: <tenant-id>
 ```
 
-无需登录。`businessRegionId` 为必填的商圈 ID，类型为正整数 `long`。
+无需登录。`regionCode` 为必填的商圈编码，查询当前租户下启用的商圈。
 
 返回当前租户和商圈内报名入口已开放（`registrationOpen=true`）且尚未结束的活动期次。报名定时任务和后台手动操作均可控制入口开关。列表按报名截止时间升序排列，截止时间相同的期次按 `id` 升序排列。无符合条件的期次时，`data` 为 `[]`。
 
@@ -518,13 +518,16 @@ tenant-id: <tenant-id>
 | `templateId` | long | 活动模板 ID |
 | `businessRegionId` | long | 活动商圈 ID |
 | `title` | string | 活动标题 |
+| `content` | string | 活动正文富文本 HTML |
 | `coverImage` | string | 活动主图 URL |
+| `backgroundImage` | string | 活动页面背景图 URL |
+| `promoteImages` | string[] | 活动宣传图 URL 列表 |
 | `registrationStartTime` | long | 计划报名开始时间，Unix 毫秒时间戳 |
 | `registrationEndTime` | long | 计划报名截止时间，Unix 毫秒时间戳 |
 | `registrationCount` | int | 已报名人数 |
 | `registrationLimit` | int | 报名人数上限，`0` 表示不限 |
 
-标题和主图优先取期次快照。历史期次缺少快照时，从活动模板读取展示信息。每位用户能否报名仍由报名接口校验名额和报名条件。
+标题、正文、主图、背景图和宣传图列表优先取期次快照。历史期次缺少快照时，从活动模板读取展示信息。每位用户能否报名仍由报名接口校验名额和报名条件。
 
 ### 查询活动详情 `GET /app-api/activity/period/detail`
 
