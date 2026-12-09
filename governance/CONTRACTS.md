@@ -424,3 +424,8 @@
 ## 商品画像销量与创建时间
 
 - 商品画像分页、详情响应提供商品 `sales7d`、`sales30d`、店铺 `shopSales7d`、`shopSales30d` 和 `productCreateTime`；原 `salesSnapshot` 仍是入池时累计销量快照。商品和店铺周/月销量分别按滚动近 7×24 小时、30×24 小时的已支付未退款商品件数统计，由每天 02:00 的多租户任务统一重算，过期订单销量随重算清零；店铺销量按订单 `shop_id` 汇总该店所有订单商品明细件数，并在该店商品画像行重复展示。`productCreateTime` 是商品 `create_time`，不承诺等于首次上架时间；完整口径、订单 API 和迁移见[商品画像销量契约](feature-docs/2026-12-05-product-profile-sales/contract-changes.md)。
+
+## 商品画像与全局商品池更新时间
+
+- 商品画像管理端 `GET /admin-api/product/profile/page` 和 `GET /admin-api/product/profile/get` 返回的 `updateTime` 为画像记录最近更新时间，单位为 Unix 毫秒。管理端列表和详情显示该字段，详情同时保留画像生成时间 `generatedAt`。
+- 管理端 `GET /admin-api/member/recommend-profile/recommendations/global/pool` 接受 `businessRegionCode` 和可选 `scene`，复用全局池列表的查询权限，返回 `{ updateTime, items }`。时间和列表来自当前租户、商圈及场景的同一份 Redis 缓存。 `updateTime` 为该池最近生成时间，单位为 Unix 毫秒，缓存无时间时为空。 `items` 沿用实时可售过滤，即使为空也可返回池的更新时间。原 `/recommendations/global` 接口继续返回数组。
