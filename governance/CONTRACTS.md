@@ -420,6 +420,7 @@
 - 游戏模式活动模板新增 `gameDifficultyConfig`（含“高手”“路人”两种标签对应的 `low` / `medium` / `high` 难度；无标签会员按“路人”匹配；新建模板统一默认 `medium`），生成期次时快照至 `yshop_activity_period_snapshot.game_difficulty_config`；非游戏模式保存时清空。
 - `POST /app-api/activity/period/game/start` 读取当前会员的“游戏标签”与期次难度快照，计算并返回实际生效难度 `difficulty`（`low` | `medium` | `high`），不向 C 端暴露会员标签名称；H5 跳转远程游戏时附加 `difficulty` 参数（仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示）。
 - 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。游戏标签定义收敛后，存量快照中的 `NEWBIE`、`CLUMSY` 由迁移 `V2026121001` 合并为 `PASSERBY`；该迁移不重算闯关结果，既有 `PASSERBY` / `EXPERT` 保持不变。
+- 游戏结算响应新增可选字段 `attemptOutcome`，记录服务端判定的尝试结果。客户端上报通关且超过服务端截止时间时，返回 `attemptOutcome=EXPIRED_FAIL` 和 `levelResult=FAIL`，活动 H5 提示「本关超时，挑战失败」。`levelResult` 继续使用 `PASS` / `FAIL`。旧版响应及历史幂等响应可缺少 `attemptOutcome`，H5 保留原有超时判断作为兼容。
 - 管理端报名记录分页 `GET /admin-api/activity/registration/page` 及导出补充返回会员当前游戏标签与最近闯关进度摘要，供后台查看与分析。
 
 ## 用户画像商品推荐
@@ -434,3 +435,9 @@
 
 - 商品画像管理端 `GET /admin-api/product/profile/page` 和 `GET /admin-api/product/profile/get` 返回的 `updateTime` 为画像记录最近更新时间，单位为 Unix 毫秒。管理端列表和详情显示该字段，详情同时保留画像生成时间 `generatedAt`。
 - 管理端 `GET /admin-api/member/recommend-profile/recommendations/global/pool` 接受 `businessRegionCode` 和可选 `scene`，复用全局池列表的查询权限，返回 `{ updateTime, items }`。时间和列表来自当前租户、商圈及场景的同一份 Redis 缓存。 `updateTime` 为该池最近生成时间，单位为 Unix 毫秒，缓存无时间时为空。 `items` 沿用实时可售过滤，即使为空也可返回池的更新时间。原 `/recommendations/global` 接口继续返回数组。
+
+## 活动浏览记录的用户注册时间
+
+- 活动浏览记录表 `yshop_activity_browse_record` 增加冗余字段 `user_registered_at`，取会员表 `yshop_user.create_time`，用于展示会员账号注册时间；按 `tenant_id` 与 `user_id` 同租户读取。
+- 首次记录活动浏览时写入注册时间，已存在的浏览记录不覆盖已保存的值；迁移 `V2026121401` 为现有浏览记录回填注册时间。用户记录不存在时允许该字段为空。
+- 管理后台活动浏览分页响应和导出增加 `userRegisteredAt`，列表列名为“用户注册时间”；原 `registeredAt` 仍表示本次活动报名时间，含义不变。详细字段见[活动浏览用户注册时间契约](feature-docs/2026-12-14-activity-browse-registration-time/contract-changes.md)。
