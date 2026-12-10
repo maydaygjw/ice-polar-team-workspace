@@ -414,7 +414,7 @@
 - 游戏标签仅使用同一 `game_code` 的游戏记录；每次终局按不同期次的第三关通过率重新计算，以一个标签替换游戏标签分组内的旧标签。存量标签由迁移 `V2026120405` 按新规则回填，标签定义仅保留“高手”和“路人”。
 - 游戏模式活动模板新增 `gameDifficultyConfig`（含“高手”“路人”两种标签对应的 `low` / `medium` / `high` 难度；无标签会员按“路人”匹配；新建模板统一默认 `medium`），生成期次时快照至 `yshop_activity_period_snapshot.game_difficulty_config`；非游戏模式保存时清空。
 - `POST /app-api/activity/period/game/start` 读取当前会员的“游戏标签”与期次难度快照，计算并返回实际生效难度 `difficulty`（`low` | `medium` | `high`），不向 C 端暴露会员标签名称；H5 跳转远程游戏时附加 `difficulty` 参数（仅区分第 3 关体验，不改变限时且活动模式下不对玩家展示）。
-- 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。
+- 游戏回跳 `returnUrl` 时附加 `gameAttemptId`、`gameOutcome` 及当前关卡完成进度 `gameProgress`（`0~100` 百分比整数；通关固定 `100`，失败且未完成全部目标时最高 `99`）。H5 调用 `POST /app-api/activity/period/game/submit` 上报可选 `gameProgress` 与结果状态；后端将每次关卡尝试的局次、关卡号、开局游戏标签快照、下发难度、生效限时、完成进度及耗时持久化至租户隔离表 `yshop_activity_game_attempt`。游戏标签定义收敛后，存量快照中的 `NEWBIE`、`CLUMSY` 由迁移 `V2026121001` 合并为 `PASSERBY`；该迁移不重算闯关结果，既有 `PASSERBY` / `EXPERT` 保持不变。
 - 管理端报名记录分页 `GET /admin-api/activity/registration/page` 及导出补充返回会员当前游戏标签与最近闯关进度摘要，供后台查看与分析。
 
 ## 用户画像商品推荐
