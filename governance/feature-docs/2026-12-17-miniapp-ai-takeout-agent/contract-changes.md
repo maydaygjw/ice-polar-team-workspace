@@ -1,0 +1,73 @@
+# 契约变更：小程序外卖智能 Agent（一期）
+
+## 1. 小程序对话 API（`backend/`）
+
+新增 `POST /app-api/agent/chat`，使用现有 `CommonResult<T>` 响应封装。支持文本请求响应；本契约不要求 AG-UI 或 SSE。
+
+### 请求 `AgentChatReqVO`
+
+| 字段 | 类型 | 约束 |
+|---|---|---|
+| `agentType` | `TAKEOUT_RECOMMENDATION \| ORDER_SUPPORT` | 必填；决定工具权限和会话隔离 |
+| `message` | `String` | 必填，用户本轮文本 |
+| `conversationId` | `String?` | 首轮可空；后续由服务端签发并由客户端回传 |
+| `businessRegionCode` | `String?` | 点餐必填；客服查询忽略 |
+
+身份、租户和登录用户 ID 不接受请求体传入。点餐模式允许按既有商品可见规则匿名降级；客服模式必须登录。服务端校验商圈归属当前租户。
+
+### 响应 `AgentChatRespVO`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `conversationId` | `String` | 服务端生成或续用的会话标识 |
+| `agentType` | `String` | 当前 Agent 类型 |
+| `reply` | `String` | 面向用户的回复 |
+| `productCard` | `AgentProductCardVO?` | 点餐响应最多一个；客服响应为空 |
+| `orderCards` | `List<AgentOrderCardVO>` | 客服订单摘要，最多 5 个；点餐响应为空 |
+
+`AgentProductCardVO` 只包含后端实时查询并校验的 `productId`、`shopId`、`shopName`、`storeName`、`image`、`price`、`matchedReason`。商品 ID、商家、价格和可售状态均不得由模型自行构造；`matchedReason` 只能引用本轮意图与商品可核验属性，不作配送或库存承诺。前端仍自行校验商品并调用购物车接口。
+
+`AgentOrderCardVO` 仅包含 `orderId`（展示时可脱敏）、`createdAt`、`shopName`、`goodsSummary`、`orderStatus`、`deliveryStatus`、`deliveryStatusUpdatedAt`。不得包含收货地址、用户电话、骑手姓名/电话、支付凭证或未过滤的订单快照。
+
+错误码沿用平台 `CommonResult` 错误响应：参数/商圈无效返回参数错误；未登录或登录失效返回认证错误；无权访问/不属于当前租户按统一无数据语义处理；模型或工具不可用返回通用服务暂不可用错误。订单不存在、非本人订单及不支持的订单类型对调用方返回相同的“未找到可查询订单”业务语义。
+
+## 2. Higress MCP 工具契约
+
+Higress 仅将下列只读 REST 工具转换/暴露为 MCP 工具；工具名称是 Agent 编排层稳定标识。后端仍须独立验证登录态、租户和数据范围，不把 Higress 网关鉴权视为业务授权。点餐与客服 Agent 的工具 allowlist 分开配置。
+
+| MCP 工具 | 模型可见输入 | 输出与限制 |
+|---|---|---|
+| `search_takeout_products` | `intentText`、可选 `scene` / `maxPrice` / `tastePreferences` / `excludeProductIds` | Agent 编排器在 MCP 调用时注入当前会话固定的 `businessRegionCode`，不暴露给模型生成或修改。在已验证商圈的完整实时可售商品目录内召回；仅返回一个商品卡或无匹配。画像候选池可提供排序信号，不可限制明确菜品意图的召回集合。 |
+| `get_current_user_food_profile` | 无 | 仅登录用户可用；返回最小偏好摘要（偏好类目/场景、正向与负向属性、置信度、更新时间）；匿名或无画像返回空摘要，不返回画像原文、订单明细或任意 `userId` 查询能力。 |
+| `search_my_takeout_orders` | 可选 `orderId`、`status`、`fromTime`、`toTime`、`pageSize` | 根据当前登录用户和租户自动过滤；仅外卖订单，最多 5 条；返回脱敏 `AgentOrderCardVO` 列表。 |
+| `get_my_takeout_order_detail` | `orderId` | 校验当前用户订单归属及外卖类型；返回订单摘要、商品摘要和系统已有配送状态/轨迹中的安全字段；无轨迹时返回空配送信息，不推测 ETA。 |
+
+工具请求不得接受 `userId`、`tenantId`、任意 shop 管理范围或管理员身份参数。MCP 入口仅接受 Agent 服务的服务端调用；登录态用户凭证经可信服务端链路透传，后端从已验证凭证上下文解析用户/租户。匿名服务凭证仅允许调用商品检索工具。MCP 工具不包含加购、建单、支付、取消、退款或改址操作。
+
+## 3. 跨模块内部 API（`backend/`）
+
+跨模块依赖仅经各模块 `*-api`，实现放在对应 `*-biz`，不得直接依赖其他模块的 biz/mapper。
+
+- `yshop-module-product-api`：新增 Agent 商品检索查询能力，按租户、`businessRegionCode`、实时上下架/可购买条件筛选；输入文本可匹配商品名称、描述、商家分类、商品画像类目/食材/口味及受控同义词。返回安全商品候选 DTO，支持明确意图全目录召回与画像/热度排序信号分离；不能复用有 `maxTotal` 上限的精选候选池作为召回全集。
+- `yshop-module-member-api`：新增当前用户推荐画像摘要查询 API，调用方传入已由认证上下文解析的用户 ID；返回最小摘要 DTO，不暴露管理端画像 JSON。
+- `yshop-module-order-api`：新增按当前租户、用户 ID 查询外卖订单列表及指定订单安全详情的查询 API。返回 Agent 专用窄 DTO；归属过滤在订单模块服务端执行。不得把现有 `AppStoreOrderQueryVo` 或通用 `AppStoreOrderDTO` 原样传给模型。
+- Agent 编排模块只依赖上述 API；是否单独建立 Agent 模块、会话存储和 Higress 后端适配形态由技术设计确定。
+
+## 4. 数据库与兼容性
+
+- 本契约不新增业务主表，也不修改现有商品画像、用户画像和订单表的历史快照语义。
+- `conversationId` 为不透明服务端标识；会话状态存储介质、有效期和清理策略在技术设计阶段定稿。状态必须按认证用户（匿名时按服务端匿名会话凭证）、租户、Agent 类型及点餐商圈隔离。
+- 现有 `/app-api/order/list`、`/app-api/order/detail/{key}`、画像管理端接口及其权限保持不变；Agent 不直接复用其宽 DTO，也不向小程序暴露管理端画像接口。
+- 初期不要求新增向量库或商品 embedding 字段；如后续离线评估证明结构化/文本检索召回不足，另行评审数据与索引契约。
+
+## 5. 权限与数据范围
+
+- 点餐商品查询必须绑定当前租户与前端传入且经后端校验的商圈；无效商圈拒绝查询，不回退到全租户商品集。
+- 画像工具只查询当前登录用户；匿名会话不触发画像读取。
+- 订单工具每次按登录用户及租户过滤，并仅返回外卖订单；订单号不能替代身份校验。
+- Agent 对话文本、工具结果及会话记录按用户/租户隔离；日志不得记录认证凭证、完整个人地址或不必要的订单/画像原文。
+
+## 6. 外部系统依赖
+
+- Higress 提供 MCP 工具入口和工具路由；网关侧仅配置上述工具的显式 allowlist。服务端仍执行业务认证、租户过滤和订单归属校验。
+- 大模型服务由 Agent 编排层调用。模型供应商、模型标识、超时、重试与数据出境策略在技术设计阶段依据现有项目配置确定；不得把不必要的个人信息、地址、电话或完整订单快照发送给模型。
