@@ -185,6 +185,7 @@
 - 分页查询新增可选 `payTimeStart`、`payTimeEnd`（`YYYY-MM-DD`）日期参数，按本地店铺订单 `pay_time` 或 OpenAPI 支付单 `paid_time` 筛选；起止日期均包含。分页结果与总数使用相同条件。管理后台应收应付页提供支付时间范围筛选。
 - 分页查询新增可选 `reconciliationStatus` 筛选参数，支持 `MATCHED`、`DIFFERENT`、`PENDING`、`NOT_APPLICABLE`；按现有订单级对账状态语义筛选，分页结果与总数均在对账状态过滤后计算。管理后台应收应付页提供对账状态下拉筛选。
 - 分页查询新增可选 `settlementStatus` 筛选参数：`0` 未结算、`1` 处理中、`2` 已成功、`3` 失败、`4` 已回退、`5` 退款中、`6` 已退款；状态按列表展示规则从最新本地分账记录及订单退款状态计算，分页结果与总数使用相同筛选条件。管理后台应收应付页提供结算状态下拉筛选。
+- `GET /admin-api/pay/receivable-payable/page` 列表记录与 `GET /admin-api/pay/receivable-payable/get` 详情响应新增布尔字段 `group_payment`：当关联商城订单为拼单订单（`group_status` 为 `1` 或 `2`，或 `group_total_count > 1`）或当前租户下该订单存在多笔已成功支付流水（`pay_out_order_no.status = 1` 数量大于 1）时为 `true`，否则为 `false`。管理后台应收应付列表与明细弹窗在订单号旁展示“拼单支付”标签。
 
 ## AdaPay 分账收款人同步
 
