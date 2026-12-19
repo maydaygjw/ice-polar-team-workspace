@@ -7,6 +7,7 @@
 | 项目 | 流水线 ID | 参数 | 验收地址 |
 |---|---:|---|---|
 | backend | `1408445` | `YSHOP_ENV=dev2, ADAPAY_DEBUG=true` | `https://api-yshop-dev.holuntech.cn` |
+| agent-service | `1424480` | `YSHOP_ENV=dev`（`backend/ci/yunxiao-agent-service.yml`，需配置 `DOCKER_REGISTRY`、`AGENT_DOCKER_IMAGE`） | `https://yshop-agent-dev.holuntech.cn` |
 | admin | `1409672` | `ADMIN_ENV=dev2` | `https://admin-yshop-dev.holuntech.cn` |
 | H5 | `1409664` | `H5_ENV=dev2` | `https://h5-yshop-dev.holuntech.cn` |
 
@@ -18,7 +19,9 @@ bash governance/SCRIPTS/deploy-yunxiao.sh --target backend --branch feat/example
 # 目标可选 backend、admin、h5、all；--branch 可省略
 ```
 
-确认本次涉及的流水线最终状态为 `SUCCESS` 后，记录运行 ID 并验收对应服务：后端检查 `/actuator/health/`，管理后台和 H5 首页返回 HTTP 200；按变更范围完成登录、关键 API 和业务冒烟。H5 还需检查 `activity.html` 和 ticket 换 Token。只使用 dev 测试账号和隔离租户。失败时记录阶段、commit 和运行 ID；修复后重跑。验收失败时，通过流水线部署最近一次已验收版本，不手工替换制品。
+确认本次涉及的流水线最终状态为 `SUCCESS` 后，记录运行 ID 并验收对应服务：后端与 `agent-service` 检查 `/actuator/health`，管理后台和 H5 首页返回 HTTP 200；按变更范围完成登录、关键 API 和业务冒烟。H5 还需检查 `activity.html` 和 ticket 换 Token。只使用 dev 测试账号和隔离租户。失败时记录阶段、commit 和运行 ID；修复后重跑。验收失败时，通过流水线部署最近一次已验收版本，不手工替换制品。
+
+> `yshop-agent-service` 独立部署到目标机 `/opt/yshop`（`backend/script/docker/docker-compose.agent.yml`，端口 `8086`，复用 `/opt/yshop/.env` 中的 `APP_LOG_DIR`），Redis、Higress 与 OAuth2 配置在 `application-dev.yml` / `application-prod.yml` 维护。查询其运行日志可直接传流水线 ID：`bash governance/SCRIPTS/query-yunxiao.sh --pipeline <流水线ID> --latest`。
 
 查询最近一次运行及任务日志：
 
@@ -46,4 +49,4 @@ bash governance/SCRIPTS/deploy-yunxiao.sh --target db-validate --branch feat/exa
 
 ## 生产发布
 
-生产发布、迁移和回滚由有权限的人员在云效审核执行。Agent 只准备交接材料或进行只读诊断，不触发生产部署、替换制品或重启服务。交接需注明变更范围、审批、测试结果、commit、制品标识及回滚版本。生产发布后按 devops-diagnostics-query 技能的只读流程验收。
+生产发布、迁移和回滚由有权限的人员在云效审核执行（`agent-service` 对应 `backend/ci/yunxiao-agent-service-prod.yml`）。Agent 只准备交接材料或进行只读诊断，不触发生产部署、替换制品或重启服务。交接需注明变更范围、审批、测试结果、commit、制品标识及回滚版本。生产发布后按 devops-diagnostics-query 技能的只读流程验收。

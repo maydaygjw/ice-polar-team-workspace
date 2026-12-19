@@ -107,8 +107,18 @@ if ((job_count == 0)); then
   echo 'No job log entries are present in the run details.'
 fi
 
+redact_log() {
+  # Best-effort protection for common credential formats in build output.
+  sed -E \
+    -e 's/([A-Za-z0-9_]*(PASSWORD|TOKEN|SECRET|ACCESS_KEY|PRIVATE_KEY)[A-Za-z0-9_]*[=:][[:space:]]*)[^[:space:],;]+/\1<redacted>/Ig' \
+    -e 's/(Bearer[[:space:]]+)[^[:space:]]+/\1<redacted>/Ig' \
+    -e 's#https?://[^[:space:]]+[?][^[:space:]]+#<redacted-url>#Ig' \
+    -e 's#(OSSAccessKeyId|Signature|security-token)=([^&[:space:]]+)#\1=<redacted>#Ig' \
+    -e 's#(jdbc:mysql://)[^?[:space:]]+#\1<redacted>#Ig'
+}
+
 log_error=0
-while IFS=$'\t' read -r job_id job_name; do
+while IFS=$'\t' read -r job_id job_name deploy_order_id; do
   [[ -n "$job_id" ]] || continue
   echo "--- Log: ${job_name} (job ${job_id}) ---"
   log_response=""
@@ -119,17 +129,28 @@ while IFS=$'\t' read -r job_id job_name; do
   fi
   log_content="$(jq -r '.content // empty' <<<"$log_response")"
   if [[ -n "$log_content" ]]; then
-    # Best-effort protection for common credential formats in build output.
-    sed -E \
-      -e 's/([A-Za-z0-9_]*(PASSWORD|TOKEN|SECRET|ACCESS_KEY|PRIVATE_KEY)[A-Za-z0-9_]*[=:][[:space:]]*)[^[:space:],;]+/\1<redacted>/Ig' \
-      -e 's/(Bearer[[:space:]]+)[^[:space:]]+/\1<redacted>/Ig' \
-      -e 's#https?://[^[:space:]]+[?][^[:space:]]+#<redacted-url>#Ig' \
-      -e 's#(OSSAccessKeyId|Signature|security-token)=([^&[:space:]]+)#\1=<redacted>#Ig' \
-      -e 's#(jdbc:mysql://)[^?[:space:]]+#\1<redacted>#Ig' <<<"$log_content"
+    redact_log <<<"$log_content"
+  elif [[ -n "$deploy_order_id" ]]; then
+    deploy_order="$(api_get "${base_url}/deploy/${deploy_order_id}" 2>/dev/null)" || deploy_order=""
+    if [[ -n "$deploy_order" ]]; then
+      while IFS=$'\t' read -r machine_sn host_name machine_ip machine_status; do
+        [[ -n "$machine_sn" ]] || continue
+        echo "--- VMDeploy Machine: ${host_name} (${machine_ip}, ${machine_status}) ---"
+        machine_log_resp="$(api_get "${base_url}/deploy/${deploy_order_id}/machine/${machine_sn}/log" 2>/dev/null)" || machine_log_resp=""
+        machine_log="$(jq -r '.deployLog // .content // empty' <<<"$machine_log_resp")"
+        if [[ -n "$machine_log" ]]; then
+          redact_log <<<"$machine_log"
+        else
+          echo '(No machine deploy log returned.)'
+        fi
+      done < <(jq -r '.deployMachineInfo.deployMachines[]? | [.machineSn // "", .hostName // "-", .ip // "-", .status // "-"] | @tsv' <<<"$deploy_order")
+    else
+      echo '(No log content returned; VMDeploy order details unavailable.)'
+    fi
   else
     echo '(No log content returned.)'
   fi
-done < <(jq -r '.stages[]?.stageInfo.jobs[]? | [.id // "", .name // "unknown"] | @tsv' <<<"$run")
+done < <(jq -r '.stages[]?.stageInfo.jobs[]? | [.id // "", .name // "unknown", ([.actions[]? | select(.type == "GetVMDeployOrder") | .params.deployOrderId][0] // "" | tostring)] | @tsv' <<<"$run")
 
 if [[ "$overall_status" == "SUCCESS" && "$log_error" -eq 0 ]]; then
   exit 0

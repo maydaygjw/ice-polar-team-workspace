@@ -1,7 +1,7 @@
 feature: miniapp-ai-takeout-agent
 status: design
 risk: high
-targets: [backend, miniapp]
+targets: [backend, miniapp, admin]
 contract: true
 ui: true
 e2e: true

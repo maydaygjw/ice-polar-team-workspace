@@ -9,12 +9,13 @@
 | 模块 | 变更 |
 |---|---|
 | `yshop-agent-service`（新增独立部署应用） | 提供 `/app-api/agent/chat`；负责会话、提示词、MCP 客户端、模型调用、工具 allowlist、输出组装和脱敏。与业务后端分开扩缩容。 |
-| `yshop-module-agent-tools-biz`（新增，挂入现有 `yshop-server`） | 提供仅供 Higress 访问的窄化 REST 工具适配端点；经 `*-api` 调用商品、会员和订单领域能力，统一执行上下文校验并返回安全 DTO。 |
+| `yshop-module-agent-tools-biz`（新增，挂入现有 `yshop-server`） | 提供受 OAuth2 `client_credentials`（`scope=agent`）保护的 `/open-api/agent/tools/**` 只读工具适配端点；经 `*-api` 调用商品、会员和订单领域能力；另提供 `/admin-api/agent/takeout/context/verify` 供直连的 `yshop-agent-service` 校验管理端权限、商圈与会员归属。 |
 | `yshop-module-product-api/biz` | 提供按租户和已校验商圈检索实时可售商品的通用查询能力；搜索不受画像精选池 `maxTotal` 限制。 |
 | `yshop-module-member-api/biz` | 提供按当前用户 ID 读取最小推荐画像摘要的内部查询能力。 |
 | `yshop-module-order-api/biz` | 提供本人外卖订单摘要/详情查询，包含订单类型与用户归属过滤，返回专用窄 DTO。 |
 | Higress | 将 Agent 工具 REST 端点映射为 MCP 工具；入口认证、工具 allowlist、限流和路由由网关配置承担，业务授权仍由后端执行。 |
 | 小程序 | 调用 `/app-api/agent/chat`，按响应渲染文本、单商品卡或订单卡；加购仍走现有购物车流程。 |
+| 管理端（`admin/`） | 在「商品」菜单下新增「智能选餐」页面，通过独立域名直连 `yshop-agent-service` 的 `/admin-api/agent/takeout/chat`，支持选择商圈、切换匿名/指定会员身份、重置会话，展示对话文本、单商品卡及调试摘要。 |
 
 Agent 编排服务独立部署，匹配用户已确认的 chat 服务拆分方向，并允许模型调用与商城 API 独立扩缩容。业务工具适配仍留在现有后端模块中，避免新服务直接读业务表、复制商品/订单规则或依赖 `biz` 模块。Agent 服务不解析请求体里的身份字段；会话使用入站凭证的 HMAC 指纹做主体绑定，原始凭证仅在当前请求内存中用于 Higress MCP 凭证透传，不落 Redis 或日志。订单和画像工具的最终身份校验仍由现有后端验证用户令牌完成。
 
@@ -28,7 +29,7 @@ Agent 编排服务独立部署，匹配用户已确认的 chat 服务拆分方�
 
 ### 2. 模型调用采用受控工具循环
 
-新 Agent 服务采用 Spring AI 提供的 `ChatClient` 与 MCP Client：Chat Model 使用 OpenAI 兼容接口连接百炼，MCP Client 连接 Higress；模型工具调用、MCP 工具发现及工具结果回填由 Spring AI 承载。使用项目现有的百炼 endpoint/model/key 配置值，但在新服务维护独立配置前缀，不跨应用复用商品画像 LLM 客户端实现。
+新 Agent 服务采用 Spring AI 提供的 `ChatClient` 与 MCP Client：Chat Model 使用标准 OpenAI Chat Completions 协议（`/v1/chat/completions`）直连 Higress 模型网关，MCP Client 连接 Higress；模型工具调用、MCP 工具发现及工具结果回填由 Spring AI 承载。新服务维护独立的模型网关 endpoint/model/key 配置前缀，不与特定模型供应商绑定，也不跨应用复用商品画像 LLM 客户端实现。
 
 模型只拿到当前 Agent 类型的工具定义。Agent 从 Higress 读取 MCP 工具清单，与本地按 Agent 类型维护的 allowlist 取交集，并从模型可见 schema 中移除仅供服务端传递的 `conversationId` / `businessRegionCode` 等字段；收到模型的 `tool_calls` 后先校验可见参数，再由编排层注入已校验会话上下文，最后调用 Higress。点餐 Agent 只注册商品检索和当前用户画像工具；客服 Agent 只注册本人外卖订单检索/详情工具。服务端执行时再按 allowlist 拒绝未登记工具、校验参数 JSON Schema、限制工具轮数和单请求调用数；工具输出中的 ID、价格、状态作为结构化响应来源，不从模型回复中反解析。
 
@@ -38,20 +39,18 @@ Spring AI 只用于独立的 Agent 服务，不升级现有 `yshop-server`（Spr
 
 Spring AI 的 MCP 工具接入必须采用请求级配置：按 `agentType` 过滤工具列表并显式传入当前请求的用户令牌/匿名服务凭证，禁止将含用户凭证的 MCP Client 或 ToolCallback 缓存为跨用户共享实例。若框架的 MCP 工具自动配置无法满足请求级凭证与工具隔离，应保留 Spring AI `ChatClient`，在 MCP 调用处使用请求级 MCP Client，而不改用全局共享客户端。
 
-### 3. 工具 REST 适配端点由现有业务后端承载
+### 3. 工具 REST 适配端点由现有业务后端承载（OpenAPI + OAuth2）
 
-Higress MCP 工具调用转发到 `yshop-server` 中 `yshop-module-agent-tools-biz` 的窄接口：
+Higress MCP / `yshop-agent-service` 工具调用转发到 `yshop-server` 中 `yshop-module-agent-tools-biz` 的 `/open-api/agent/tools/**` 窄接口（受 `@PreAuthorize("@openApiSecurity.hasScope('agent')")` 保护）：
 
 | 工具 | REST 适配端点 | 校验及调用 |
 |---|---|---|
-| `search_takeout_products` | `POST /app-api/agent/tools/products/search` | Agent 服务在 MCP 调用时注入当前会话固定的 `businessRegionCode`；后端校验商圈归属；经 `ProductAgentSearchApi` 搜索；最终复核商品实时可售状态，只返回一件商品或无匹配。 |
-| `get_current_user_food_profile` | `GET /app-api/agent/tools/profile/me` | 要求有效用户令牌；从后端认证上下文取 userId；经 `MemberRecommendProfileApi` 读取最小画像摘要。 |
-| `search_my_takeout_orders` | `GET /app-api/agent/tools/orders` | 要求有效用户令牌；从后端认证上下文取 userId 和 tenantId；经 `OrderAgentQueryApi` 查询本人外卖订单，最多 5 条。 |
-| `get_my_takeout_order_detail` | `GET /app-api/agent/tools/orders/{orderId}` | 要求有效用户令牌；订单模块同时按 userId、tenantId、外卖类型过滤；仅返回安全详情 DTO。 |
+| `search_takeout_products` | `POST /open-api/agent/tools/products/search` | Agent 服务在调用时注入当前会话固定的 `businessRegionCode`；后端校验商圈归属；经 `ProductAgentSearchApi` 搜索；最终复核商品实时可售状态，只返回一件商品或无匹配。 |
+| `get_current_user_food_profile` | `GET /open-api/agent/tools/profile/me` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权，由编排层传入已验证的 `X-Agent-User-Id`；经 `MemberRecommendProfileApi` 读取最小画像摘要。 |
+| `search_my_takeout_orders` | `GET /open-api/agent/tools/orders` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权，按已验证 `X-Agent-User-Id` 和 `tenant-id` 查询本人外卖订单，最多 5 条。 |
+| `get_my_takeout_order_detail` | `GET /open-api/agent/tools/orders/{orderId}` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权；订单模块同时按 userId、tenantId、外卖类型过滤；仅返回安全详情 DTO。 |
 
-Agent 服务先校验点餐会话的商圈，并将它作为服务端会话属性固定。模型不可见 `businessRegionCode`；Agent 服务收到模型工具调用后注入固定值。点餐工具后端按已验证租户校验该商圈；匿名点餐从商圈解析并限制租户范围。订单和画像的 userId、tenantId 始终从后端已验证的用户令牌中取得，不依赖模型填入的身份字段。Higress MCP 服务只接受 Agent 服务的网络来源和客户端凭证，客户端不能绕过编排器直接调用 MCP 工具。
-
-Higress 配置将 Agent 服务传入的用户 `Authorization` 凭证提取并透传到受保护的后端工具接口；该透传只传递凭证，不替代入口鉴权或后端鉴权。Higress MCP 服务只允许 Agent 服务通过服务端网络和客户端凭证访问；后端工具 REST 路由仅允许 Higress 来源访问，避免小程序绕过编排器直接调用内部工具。后端仍按现有应用认证验证用户令牌，并校验租户和订单所有权。匿名点餐工具使用专用服务凭证访问仅开放商品检索的工具路由，商品端点仍校验商圈和租户，不能用该凭证访问画像或订单工具。服务凭证放 Higress Secret/部署密钥管理中，不进代码或工具参数。用户未登录时，Agent 服务不调用画像工具；客服 Agent 在入口/编排层拒绝未登录请求，订单接口仍再次验证令牌。
+Agent 服务先校验点餐会话的商圈，并将它作为服务端会话属性固定。模型不可见 `businessRegionCode`、`userId` 与 `tenantId`；`yshop-agent-service` 通过 `yshop-server` 既有 `POST /open-api/oauth2/token`（`grant_type=client_credentials`，`scope=agent`）获取并缓存服务间访问令牌，携带 `Authorization: Bearer <token>` 与 `tenant-id` 调用工具接口（经 Higress MCP 网关或本地直连）。`key-auth`（`X-Agent-Internal-Secret`）仅用于 Higress 到 `yshop-agent-service` 入口，不用于 `yshop-agent-service` 调用 `yshop-server`。
 
 ### 4. 画像用于排序，不能缩小点名商品召回
 
@@ -67,6 +66,37 @@ Higress 配置将 Agent 服务传入的用户 `Authorization` 凭证提取并透
 
 订单号不存在、非本人订单和非外卖订单统一映射为同一未找到语义，避免订单枚举攻击。模型上下文不包含电话、地址、支付凭证、骑手联系方式或未过滤的订单项扩展字段。
 
+### 6. 管理端智能选餐直连与身份模拟隔离
+
+管理端前端通过独立域名（`VITE_AGENT_BASE_URL`）**直连** `yshop-agent-service` 的 `POST /admin-api/agent/takeout/chat`，`yshop-server` 不转发长耗时对话请求：
+
+1. **前置归属校验**：`yshop-agent-service` 收到管理端请求后，透传管理员 `Authorization` Bearer Token 与 `tenant-id` 调用 `yshop-server` 的 `POST /admin-api/agent/takeout/context/verify`（受 `@PreAuthorize("@ss.hasPermi('mall:product:takeout-agent:chat')")` 保护），校验 `businessRegionCode` 与模拟 `memberId`（当 `identityMode = MEMBER`）均归属当前租户。
+2. **受控会话隔离**：Redis 测试会话键额外带 `adminTest` 隔离前缀，不与 C 端用户会话混用。
+3. **画像读取边界**：模拟会员时，`yshop-agent-service` 使用 OAuth2 `client_credentials` 令牌并传入经校验的 `X-Agent-User-Id` 读取最小画像摘要，模型本身不可见或指定任意 `userId`。
+4. **前端交互**：管理端页面放在 `admin/src/views/mall/product/takeoutAgent/index.vue`（复用现有商圈选择组件与会员选择方式），切换商圈或模拟身份时自动清空 `conversationId` 重置对话。
+
+## 总体架构与路由拓扑
+
+```mermaid
+flowchart LR
+    Client["C 端 / 点餐平台"] -->|"POST /app-api/agent/chat<br/>(Bearer Token)"| Agent["yshop-agent-service<br/>(Spring Boot 3.5 + Spring AI)"]
+    Admin["管理端 admin<br/>(商品 -> 智能选餐)"] -->|"POST /admin-api/agent/takeout/chat<br/>(直连域名 + 管理员 Bearer Token)"| Agent
+
+    Agent -->|"POST /v1/chat/completions<br/>(标准 OpenAI 协议 + Bearer Token)"| HGLlm["Higress 模型网关"]
+    Agent <-->|"短期会话与租约锁"| Redis["Redis"]
+
+    Agent -->|"key-auth (X-MCP-Key)<br/>+ OAuth2 Bearer + X-Agent-User-Id"| HGMcp["Higress MCP 网关<br/>(dev / prod 双路由)"]
+    HGMcp -->|"POST/GET /open-api/agent/tools/**<br/>(OAuth2 Bearer, scope=agent + X-Agent-User-Id)"| ToolsBiz["yshop-module-agent-tools-biz"]
+
+    Agent -->|"POST /open-api/oauth2/token<br/>(Basic client_id:secret, scope=agent)"| SysBiz["yshop-module-system<br/>(OAuth2 / 权限)"]
+    Agent -->|"POST /admin-api/agent/takeout/context/verify<br/>(透传管理员 Bearer Token)"| ToolsBiz
+
+    ToolsBiz -->|"ProductAgentSearchApi"| ProductBiz["yshop-module-product"]
+    ToolsBiz -->|"MemberRecommendProfileApi"| MemberBiz["yshop-module-member"]
+    ToolsBiz -->|"OrderAgentQueryApi"| OrderBiz["yshop-module-order"]
+    ToolsBiz -->|"BusinessRegionQueryApi"| StoreBiz["yshop-module-store"]
+```
+
 ## 请求流程
 
 ```mermaid
@@ -74,7 +104,7 @@ sequenceDiagram
     participant Mini as 小程序
     participant Agent as yshop-agent-service
     participant Redis as Redis 会话
-    participant LLM as 百炼 Chat Completions
+    participant LLM as Higress 模型网关（Chat Completions）
     participant HG as Higress MCP
     participant Tool as yshop-server Agent 工具适配
     participant Domain as 商品/会员/订单 API
@@ -116,7 +146,7 @@ sequenceDiagram
 
 ## 迁移、兼容与回滚
 
-- 首期新增独立 Agent Spring Boot 应用、后端工具适配模块、`*-api` 查询接口/DTO 及 Higress MCP 配置；不改变已有订单、商品或画像表，不增加 Flyway 迁移。
+- 首期新增独立 Agent Spring Boot 应用、后端工具适配模块、`*-api` 查询接口/DTO、Higress MCP 配置及 `admin/`「智能选餐」页面；不改变已有订单、商品或画像表，仅在 `backend/sql/migrations` 新增管理端「商品 -> 智能选餐」菜单及权限的 `system_menu` Flyway 迁移脚本。
 - Agent 服务不直接依赖商城 `biz` 模块或访问业务表；`yshop-module-agent-tools-biz` 仅通过 `product-api`、`member-api`、`order-api` 调用领域能力。
 - 部署顺序：先部署具备新工具 REST 路由的后端版本，再部署 Agent 服务与 Redis 配置，再配置 Higress MCP 工具映射、私网访问和认证 allowlist，最后开放小程序入口。入口可通过功能开关控制。
 - 回滚先关闭小程序入口和 Higress MCP 路由，再回滚 Agent 服务与后端工具适配版本；Redis 中会话键设置 TTL 自动清理。无数据库变更，无历史数据回滚。
@@ -135,8 +165,9 @@ sequenceDiagram
 
 - [`contract-changes.md`](contract-changes.md)
 - [`requirements-spec.md`](requirements-spec.md)
+- 架构决策记录：[`adr-007-ai-takeout-agent-architecture.md`](../../ADR/adr-007-ai-takeout-agent-architecture.md)
 - Higress MCP Server 插件认证、REST-to-MCP 与凭证透传：[官方文档](https://higress.cn/docs/ai/mcp-server/)
 - Spring AI 与 Spring Boot 兼容矩阵：[官方仓库](https://github.com/spring-projects/spring-ai)
 - Spring AI MCP Client、Streamable HTTP 与请求级客户端配置：[官方文档](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-client-boot-starter-docs.html)
 - AgentScope Java 的 MCP、DashScope 与长任务能力：[官方仓库](https://github.com/agentscope-ai/agentscope-java)
-- 百炼 OpenAI 兼容 Chat Completions 工具调用：[官方文档](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)
+- 模型网关协议：标准 OpenAI Chat Completions（`/v1/chat/completions`），由 Higress 模型网关路由至上游模型服务。
