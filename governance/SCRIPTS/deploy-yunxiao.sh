@@ -5,6 +5,7 @@ set -euo pipefail
 # not supported by this script.
 # Usage:
 #   bash governance/SCRIPTS/deploy-yunxiao.sh --target backend [--branch <branch>]
+#   bash governance/SCRIPTS/deploy-yunxiao.sh --target agent-service [--branch <branch>]
 #   bash governance/SCRIPTS/deploy-yunxiao.sh --target all
 #   bash governance/SCRIPTS/deploy-yunxiao.sh --target db-info|db-migrate|db-validate|db-repair
 
@@ -46,7 +47,7 @@ while (($#)); do
 done
 
 if [[ -z "$target" ]]; then
-  echo 'Usage: deploy-yunxiao.sh --target backend|admin|h5|all|db-info|db-migrate|db-validate|db-repair [--branch <branch>]' >&2
+  echo 'Usage: deploy-yunxiao.sh --target backend|agent-service|admin|h5|all|db-info|db-migrate|db-validate|db-repair [--branch <branch>]' >&2
   exit 2
 fi
 
@@ -54,6 +55,7 @@ fi
 : "${YUNXIAO_TOKEN:?YUNXIAO_TOKEN is missing}"
 
 backend_id="${YUNXIAO_PIPELINE_BACKEND_ID:-1408445}"
+agent_service_id="${YUNXIAO_PIPELINE_AGENT_SERVICE_ID:-1424480}"
 admin_id="${YUNXIAO_PIPELINE_ADMIN_ID:-1409672}"
 h5_id="${YUNXIAO_PIPELINE_H5_ID:-1409664}"
 db_id="${YUNXIAO_PIPELINE_DB_ID:-1410661}"
@@ -114,6 +116,9 @@ trigger_pipeline() {
 case "$target" in
   backend)
     trigger_pipeline backend "$backend_id" "$backend_repo" YSHOP_ENV dev2
+    ;;
+  agent-service)
+    trigger_pipeline agent-service "$agent_service_id" "$backend_repo" YSHOP_ENV dev
     ;;
   admin)
     trigger_pipeline admin "$admin_id" "$admin_repo" ADMIN_ENV dev2

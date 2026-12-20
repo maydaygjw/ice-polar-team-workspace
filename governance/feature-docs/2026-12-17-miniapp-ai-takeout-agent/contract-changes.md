@@ -62,7 +62,7 @@ Higress 仅将下列只读 REST 工具转换/暴露为 MCP 工具；工具名称
 
 | MCP 工具 | 模型可见输入 | 输出与限制 |
 |---|---|---|
-| `search_takeout_products` | `intentText`、可选 `scene` / `maxPrice` / `tastePreferences` / `excludeProductIds` | Agent 编排器在 MCP 调用时注入当前会话固定的 `businessRegionCode`，不暴露给模型生成或修改。在已验证商圈的完整实时可售商品目录内召回；仅返回一个商品卡或无匹配。画像候选池可提供排序信号，不可限制明确菜品意图的召回集合。 |
+| `search_takeout_products` | `keywords`（可选，Agent 已解析的商品/食材/口味关键词列表）、可选 `scene` / `maxPrice` / `tastePreferences` / `excludeProductIds` | Agent 编排器负责从用户表达解析关键词；后端不解释自然语言、不扩展同义词，仅按明确关键词匹配商品名、类目、食材、口味或描述。在已验证商圈的完整实时可售商品目录内召回；开放推荐时 `keywords` 为空，按画像、偏好和销量排序；仅返回一个商品卡或无匹配。 |
 | `get_current_user_food_profile` | 无 | 仅登录用户可用；返回最小偏好摘要（偏好类目/场景、正向与负向属性、置信度、更新时间）；匿名或无画像返回空摘要，不返回画像原文、订单明细或任意 `userId` 查询能力。 |
 | `search_my_takeout_orders` | 可选 `orderId`、`status`、`fromTime`、`toTime`、`pageSize` | 根据当前登录用户和租户自动过滤；仅外卖订单，最多 5 条；返回脱敏 `AgentOrderCardVO` 列表。 |
 | `get_my_takeout_order_detail` | `orderId` | 校验当前用户订单归属及外卖类型；返回订单摘要、商品摘要和系统已有配送状态/轨迹中的安全字段；无轨迹时返回空配送信息，不推测 ETA。 |

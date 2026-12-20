@@ -16,7 +16,8 @@
 ```bash
 chmod 600 .env.local
 bash governance/SCRIPTS/deploy-yunxiao.sh --target backend --branch feat/example
-# 目标可选 backend、admin、h5、all；--branch 可省略
+bash governance/SCRIPTS/deploy-yunxiao.sh --target agent-service --branch master
+# 目标可选 backend、agent-service、admin、h5、all；--branch 可省略
 ```
 
 确认本次涉及的流水线最终状态为 `SUCCESS` 后，记录运行 ID 并验收对应服务：后端与 `agent-service` 检查 `/actuator/health`，管理后台和 H5 首页返回 HTTP 200；按变更范围完成登录、关键 API 和业务冒烟。H5 还需检查 `activity.html` 和 ticket 换 Token。只使用 dev 测试账号和隔离租户。失败时记录阶段、commit 和运行 ID；修复后重跑。验收失败时，通过流水线部署最近一次已验收版本，不手工替换制品。

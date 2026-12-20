@@ -45,7 +45,7 @@ Higress MCP / `yshop-agent-service` 工具调用转发到 `yshop-server` 中 `ys
 
 | 工具 | REST 适配端点 | 校验及调用 |
 |---|---|---|
-| `search_takeout_products` | `POST /open-api/agent/tools/products/search` | Agent 服务在调用时注入当前会话固定的 `businessRegionCode`；后端校验商圈归属；经 `ProductAgentSearchApi` 搜索；最终复核商品实时可售状态，只返回一件商品或无匹配。 |
+| `search_takeout_products` | `POST /open-api/agent/tools/products/search` | Agent 服务在调用时注入当前会话固定的 `businessRegionCode`，并把模型解析出的商品关键词作为 `keywords`；后端校验商圈归属，经 `ProductAgentSearchApi` 按结构化条件匹配并最终复核商品实时可售状态，只返回一件商品或无匹配。自然语言意图判断和同义词扩展留在 Agent 服务。 |
 | `get_current_user_food_profile` | `GET /open-api/agent/tools/profile/me` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权，由编排层传入已验证的 `X-Agent-User-Id`；经 `MemberRecommendProfileApi` 读取最小画像摘要。 |
 | `search_my_takeout_orders` | `GET /open-api/agent/tools/orders` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权，按已验证 `X-Agent-User-Id` 和 `tenant-id` 查询本人外卖订单，最多 5 条。 |
 | `get_my_takeout_order_detail` | `GET /open-api/agent/tools/orders/{orderId}` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权；订单模块同时按 userId、tenantId、外卖类型过滤；仅返回安全详情 DTO。 |
