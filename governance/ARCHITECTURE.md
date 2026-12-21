@@ -9,6 +9,7 @@
 | AdaPay | C 端支付 + 分账结算 | 后端 SDK + 回调 |
 | 企业微信 | 客户联系与客户群同步 | 后端 HTTPS API；CorpID 与客户联系 Secret 仅服务端配置 |
 | 阿里云百炼 | 管理端商品 AI 图片生成 | 后端 HTTP API；API Key 仅服务端配置 |
+| Higress | Agent Service 使用的 LLM 和 MCP 网关 | 业务工具由对应 MCP 服务自行实施认证和数据授权。Agent 通用配置设计见 [ADR-008 提案](ADR/adr-008-agent-configuration.md) |
 
 ## 业务层级
 

@@ -1,5 +1,9 @@
 # 跨模块接口契约索引
 
+## 通用智能体管理（设计草案）
+
+Admin 静态菜单直连 yshop-agent-service。Agent 配置、通用参数 Schema 和调试由 Agent Service 自主管理，不调用 yshop-server 或业务模块。模型使用 LLM 网关默认配置，MCP allowlist 使用 application 配置。见[契约草案](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。尚未实施，不改变既有业务 Agent 契约。
+
 ## 外卖智能 Agent 工具进度流
 
 - `yshop-agent-service` 保留 `POST /app-api/agent/chat` 和 `POST /admin-api/agent/takeout/chat` 同步 JSON 接口，并新增对应 `/stream` SSE 接口。SSE 事件为 `tool`（工具调用开始/完成/失败及服务端文案）、`result`（既有响应 DTO）和 `error`（流开始后的终止错误）；不传递模型内部推理、工具参数或原始工具响应。管理端权限、租户、商圈和模拟会员校验需在流开始前完成。断线不续传，并释放会话租约。详见[Agent 工具进度流契约](feature-docs/2026-12-17-miniapp-ai-takeout-agent/contract-changes.md#流式接口-post-app-apiagentchatstream)。
