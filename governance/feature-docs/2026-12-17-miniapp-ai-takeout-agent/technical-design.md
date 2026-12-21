@@ -14,8 +14,8 @@
 | `yshop-module-member-api/biz` | 提供按当前用户 ID 读取最小推荐画像摘要的内部查询能力。 |
 | `yshop-module-order-api/biz` | 提供本人外卖订单摘要/详情查询，包含订单类型与用户归属过滤，返回专用窄 DTO。 |
 | Higress | 将 Agent 工具 REST 端点映射为 MCP 工具；入口认证、工具 allowlist、限流和路由由网关配置承担，业务授权仍由后端执行。 |
-| 小程序 | 调用 `/app-api/agent/chat`，按响应渲染文本、单商品卡或订单卡；加购仍走现有购物车流程。 |
-| 管理端（`admin/`） | 在「商品」菜单下新增「智能选餐」页面，通过独立域名直连 `yshop-agent-service` 的 `/admin-api/agent/takeout/chat`，支持选择商圈、切换匿名/指定会员身份、重置会话，展示对话文本、单商品卡及调试摘要。 |
+| C 端点餐客户端 | 可调用 `/app-api/agent/chat/stream`，展示工具阶段并按最终结果渲染文本、单商品卡或订单卡；加购仍走现有购物车流程。 |
+| 管理端（`admin/`） | 在「商品」菜单下新增「智能选餐」页面，通过独立域名直连 `yshop-agent-service` 的 `/admin-api/agent/takeout/chat/stream`，展示工具阶段、对话文本、单商品卡及调试摘要。 |
 
 Agent 编排服务独立部署，匹配用户已确认的 chat 服务拆分方向，并允许模型调用与商城 API 独立扩缩容。业务工具适配仍留在现有后端模块中，避免新服务直接读业务表、复制商品/订单规则或依赖 `biz` 模块。Agent 服务不解析请求体里的身份字段；会话使用入站凭证的 HMAC 指纹做主体绑定，原始凭证仅在当前请求内存中用于 Higress MCP 凭证透传，不落 Redis 或日志。订单和画像工具的最终身份校验仍由现有后端验证用户令牌完成。
 
@@ -23,9 +23,9 @@ Agent 编排服务独立部署，匹配用户已确认的 chat 服务拆分方�
 
 ### 1. Agent 编排放在现有后端模块
 
-小程序只调用一次同步 JSON 对话接口。Agent 服务负责选择 `TAKEOUT_RECOMMENDATION` 或 `ORDER_SUPPORT` 工具集、加载有限会话历史、调用模型、处理工具调用并输出 `AgentChatRespVO`。Higress 是唯一入口，校验调用客户端/可选用户令牌并限制后端 Agent 服务网络来源；已登录会话按当前 `Authorization` 凭证的 HMAC 指纹绑定，租户范围从可信网关路由上下文取得。模型和请求体均不能指定 `userId` 或 `tenantId`，用户凭证不作为模型上下文。
+Agent 服务保留同步 JSON 接口并新增 SSE 流式接口。流只传输实际工具调用的开始、完成/失败状态及最终结构化结果，不传模型内部推理、工具参数或原始工具响应。工具名通过服务端白名单映射为用户文案。Agent 服务负责选择 `TAKEOUT_RECOMMENDATION` 或 `ORDER_SUPPORT` 工具集、加载有限会话历史、调用模型、处理工具调用并输出响应 DTO。Higress 是唯一入口，校验调用客户端/可选用户令牌并限制后端 Agent 服务网络来源；已登录会话按当前 `Authorization` 凭证的 HMAC 指纹绑定，租户范围从可信网关路由上下文取得。模型和请求体均不能指定 `userId` 或 `tenantId`，用户凭证不作为模型上下文。
 
-本期不增加 AG-UI、SSE 或 WebSocket。一次请求内模型调用和工具调用设置总截止时间；若后续实测同步等待不符合小程序体验，再单独评审流式契约。
+SSE 使用 POST JSON 请求，通过 fetch 流读取，以保留请求体和认证头。管理端需在创建 SSE 响应前完成权限与归属校验；流建立后的异常通过 `error` 事件返回。连接断开时不支持恢复，停止后续推送并释放会话租约。当前只需服务端单向事件，因此不采用 WebSocket；事件内容为固定工具状态和现有结构化卡片，不引入 A2UI。
 
 ### 2. 模型调用采用受控工具循环
 
@@ -79,8 +79,8 @@ Agent 服务先校验点餐会话的商圈，并将它作为服务端会话属�
 
 ```mermaid
 flowchart LR
-    Client["C 端 / 点餐平台"] -->|"POST /app-api/agent/chat<br/>(Bearer Token)"| Agent["yshop-agent-service<br/>(Spring Boot 3.5 + Spring AI)"]
-    Admin["管理端 admin<br/>(商品 -> 智能选餐)"] -->|"POST /admin-api/agent/takeout/chat<br/>(直连域名 + 管理员 Bearer Token)"| Agent
+    Client["C 端 / 点餐平台"] -->|"POST /app-api/agent/chat/stream<br/>(SSE + Bearer Token)"| Agent["yshop-agent-service<br/>(Spring Boot 3.5 + Spring AI)"]
+    Admin["管理端 admin<br/>(商品 -> 智能选餐)"] -->|"POST /admin-api/agent/takeout/chat/stream<br/>(SSE + 管理员 Bearer Token)"| Agent
 
     Agent -->|"POST /v1/chat/completions<br/>(标准 OpenAI 协议 + Bearer Token)"| HGLlm["Higress 模型网关"]
     Agent <-->|"短期会话与租约锁"| Redis["Redis"]

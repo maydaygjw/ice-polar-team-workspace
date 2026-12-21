@@ -55,6 +55,12 @@ flowchart LR
 - **数据库**：不新增业务主表，仅新增管理端「商品 -> 智能选餐」菜单迁移 `V2026121801__smart_meal_selection_menu.sql`，并需配置 `system_oauth2_client`（`client_id=yshop-agent-service`，`scope=agent`）。
 - **部署 / 运维**：新增 `yshop-agent-service/Dockerfile`、`script/docker/docker-compose.agent.yml` 及 `ci/yunxiao-agent-service*.yml`；Higress 可在单实例配置 dev / prod 两套 MCP Server 路由。
 
+## 补充决策：面向客户端的工具状态流（2026-12-21）
+
+保留原同步 JSON 对话接口，新增 POST SSE 端点向 B/C 端发送工具调用开始、完成/失败状态和最终结构化结果。采用 SSE 是因为当前仅需服务端单向事件；不引入 WebSocket 或 A2UI。SSE 是客户端展示传输，不改变 Agent 到 Higress 的模型与 MCP 协议，也不暴露模型内部推理、工具入参或原始工具结果。详见功能技术设计及契约变更文档。
+
+- **API / 合约**：见[Agent 工具进度流契约](../feature-docs/2026-12-17-miniapp-ai-takeout-agent/contract-changes.md#流式接口-post-app-apiagentchatstream)。
+
 ## 相关
 
 - 功能设计：[`2026-12-17-miniapp-ai-takeout-agent/technical-design.md`](../feature-docs/2026-12-17-miniapp-ai-takeout-agent/technical-design.md)

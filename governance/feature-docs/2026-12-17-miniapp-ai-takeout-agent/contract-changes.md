@@ -2,7 +2,7 @@
 
 ## 1. 小程序对话 API（`backend/`）
 
-新增 `POST /app-api/agent/chat`，使用现有 `CommonResult<T>` 响应封装。支持文本请求响应；本契约不要求 AG-UI 或 SSE。
+新增 `POST /app-api/agent/chat`，使用现有 `CommonResult<T>` 响应封装。另提供 `POST /app-api/agent/chat/stream`，以 SSE 推送工具调用状态和最终结果；原 JSON 接口保持兼容。
 
 ### 请求 `AgentChatReqVO`
 
@@ -31,6 +31,18 @@
 
 错误码沿用平台 `CommonResult` 错误响应：参数/商圈无效返回参数错误；未登录或登录失效返回认证错误；无权访问/不属于当前租户按统一无数据语义处理；模型或工具不可用返回通用服务暂不可用错误。订单不存在、非本人订单及不支持的订单类型对调用方返回相同的“未找到可查询订单”业务语义。
 
+### 流式接口 `POST /app-api/agent/chat/stream`
+
+请求体与 `AgentChatReqVO` 相同，认证、租户和会话校验与 JSON 接口相同。成功时响应 `text/event-stream`，事件如下：
+
+| 事件 | 数据 | 说明 |
+|---|---|---|
+| `tool` | `{tool, status, message}` | `status` 为 `started`、`completed` 或 `failed`；只暴露稳定工具名和服务端白名单文案，不发送工具参数、原始结果或模型推理 |
+| `result` | `AgentChatRespVO` | 最终回复及安全商品/订单卡片，作为成功终态 |
+| `error` | `{code, message}` | 流建立后的终止错误；流建立前仍使用普通 HTTP 错误 |
+
+不提供断线续传。客户端断开后取消剩余推送并释放会话租约。工具失败若被既有安全降级处理吸收，仍可继续并以 `result` 正常结束；未处理异常以 `error` 终止。
+
 ## 2. 管理端智能选餐 API（`yshop-agent-service` 直连 + `backend/` 上下文校验）
 
 管理端「商品 -> 智能选餐」前端通过独立域名直连 `yshop-agent-service` 的 `POST /admin-api/agent/takeout/chat`；`yshop-server` 侧新增 `POST /admin-api/agent/takeout/context/verify`（受 `@PreAuthorize("@ss.hasPermi('mall:product:takeout-agent:chat')")` 保护）用于校验管理员权限、租户、商圈及模拟会员归属，使用平台 `CommonResult<T>` 响应封装。
@@ -55,6 +67,10 @@
 | `debugInfo` | `AdminAgentDebugInfoVO` | 只读调试摘要：`identityMode`、`memberId`、`usedProfile`（boolean）、`calledTools`（List&lt;String&gt;）、`latencyMs` |
 
 管理端测试接口不得暴露用户凭证、内部服务密钥或管理端完整画像原文；`/app-api/agent/chat` 保持不接受任何 `userId`、`memberId` 或 `tenantId` 参数。
+
+### 管理端流式接口 `POST /admin-api/agent/takeout/chat/stream`
+
+请求和权限校验与同步接口相同，管理员权限、租户、商圈及模拟会员归属校验必须在 SSE 响应开始前完成。成功事件沿用 C 端的 `tool`、`error` 事件；`result` 数据为 `AdminTakeoutAgentChatRespVO`，包含既有 `debugInfo`。同步 JSON 接口保持兼容。
 
 ## 3. Higress MCP 工具契约
 
