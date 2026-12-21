@@ -30,6 +30,7 @@ load_ops_env dev   # 或 prod
 | 数据库只读查询 | `scripts/query-readonly-db.py`（继承 `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_CHARSET`、`DB_USER`、`DB_PASSWORD`） | 支持参数化单条 `SELECT` 及只读 `WITH ... SELECT`（CTE），最多返回 200 行；连库前核实目标数据源（`prod.env` 为外网 RDS，容器可能用内网地址） |
 | 应用 / 访问日志 | `${YSHOP_SERVER_LOG_FILE}`、`${YSHOP_ACCESS_LOG_FILE}` | 变量为空时从运行实例确认；容器需同时核对卷挂载与 stdout/stderr |
 | 标准输出 / 定时任务 | `${YSHOP_ACCESS_STD_OUT}`、`${YSHOP_ACCESS_JOB_LOG_FILE}` | AdaPay 外部请求与响应报文从标准输出检索 |
+| Phoenix LLM 调用链 | Phoenix MCP：`https://phoenix.holuntech.cn/mcp`；认证变量 `PHOENIX_API_KEY`；项目 `yshop-agent-service-dev` / `yshop-agent-service-prod` | API Key 由 Codex MCP 配置注入，不从此技能环境文件读取或输出；项目名按应用 profile 核实 |
 
 ## 工作路径（按任务分流）
 

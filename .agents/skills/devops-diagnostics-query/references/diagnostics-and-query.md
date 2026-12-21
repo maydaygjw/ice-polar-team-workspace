@@ -112,6 +112,12 @@ JSON
 
 ## 5. 根因判定与 Arthas 观测
 
+### Phoenix LLM 调用链
+
+通过 Phoenix MCP 只读查询，先按 session ID 调 `getSession` 取得 trace IDs；没有 session ID 时用 `listProjectTraces` 按项目、时间范围或 session 筛选，再用 `getSpans` 按 trace ID 取完整 spans。按父子关系检查 LLM 与 tool span 的输入、输出、状态和耗时，和应用/网关日志按时间（报告统一用 `Asia/Shanghai`）交叉核对。项目名为 `yshop-agent-service-dev` 或 `yshop-agent-service-prod`，以实际 profile 为准。
+
+Phoenix MCP endpoint 为 `https://phoenix.holuntech.cn/mcp`，Bearer token 由 `PHOENIX_API_KEY` 提供。该变量来自 Codex MCP 运行环境，不由 `load_ops_env` 管理；不得打印、复制到命令行或报告。未连 MCP 时可在 Phoenix UI 按同一项目、session/trace 和时间范围只读查询。
+
 ### 根因核对方法
 
 - 同时检查 HTTP 状态、业务码/消息、应用异常和副作用证据；不因 HTTP 200 误判成功，也不凭通用错误文案下结论。
