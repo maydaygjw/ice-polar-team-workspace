@@ -1,8 +1,8 @@
 # 跨模块接口契约索引
 
-## 通用智能体管理（设计草案）
+## 通用智能体管理（已确认方案，待实施）
 
-Admin 静态菜单直连 yshop-agent-service。Agent 配置、通用参数 Schema 和调试由 Agent Service 自主管理，不调用 yshop-server 或业务模块。模型使用 LLM 网关默认配置，MCP allowlist 使用 application 配置。见[契约草案](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。尚未实施，不改变既有业务 Agent 契约。
+`backend`「系统」下新增动态菜单 `/system/agent` 并提供管理员鉴权校验接口；Admin 前端直连 `yshop-agent-service`。`yshop-agent-service` 使用独立 MySQL 表（Flyway 管理，当前与 `yshop-server` 同实例、后续可分离）存储配置，Redis 无内存降级，模型使用 LLM 网关默认配置，MCP 通过 Spring AI `streamable-http` 客户端动态 `tools/list` 发现工具并过滤隐藏参数；本期不限制调用额度。见[接口契约](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。尚未实施，不改变既有业务 Agent 契约。
 
 ## 外卖智能 Agent 工具进度流
 
