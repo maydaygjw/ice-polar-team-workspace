@@ -1,5 +1,5 @@
 feature: agent-structured-output
-status: design
+status: implementation
 risk: medium
 targets: [backend, admin]
 contract: true

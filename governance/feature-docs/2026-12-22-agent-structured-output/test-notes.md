@@ -1,7 +1,9 @@
 # 验证记录
 
-## 需求与设计阶段
+## 实现阶段
 
-- 按 `governance/PROMPTS/create-team.md` 完成范围及错误行为澄清。
-- 当前仅完成需求规格、技术设计、接口契约和 UI/UX 设计；未修改实现，未运行测试或构建。
-- 实现阶段需覆盖：纯文本兼容、结构化成功、Schema 校验失败、模型返回非法 JSON、Higress 拒绝 response_format、工具调用后结构化终态、SSE result/error 互斥、Admin 通用 JSON 展示，以及 MCP 工具参数详情的隐藏字段过滤和展开显示。
+- `cd backend/yshop-agent-service && mvn -q -DskipTests package`：通过。
+- `cd backend/yshop-agent-service && mvn -q -Dtest=AgentSchemaValidatorTest test`：通过；新增嵌套数组/对象、必填、枚举、数值边界和额外字段拒绝用例。
+- `git diff --check`：通过。
+- `cd admin && pnpm ts:check`：Node 默认堆约 4 GB 时 OOM；提高到 8 GB 后完整类型检查运行结束，但仓库已有大量全局类型错误。针对本次涉及的 Agent API 和两个 Drawer 文件过滤检查，没有匹配到新增类型错误。
+- 尚未在 dev Higress 路由执行真实模型请求；模型对 `response_format` 与 MCP 工具调用组合的兼容性仍需环境验证。
