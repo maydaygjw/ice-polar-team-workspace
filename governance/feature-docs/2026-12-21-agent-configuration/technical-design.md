@@ -53,7 +53,7 @@ Agent 定义包含名称、编码、描述、系统提示词、输入参数 JSON
 在线调试选择已保存的 Agent 后，页面按 `inputSchema` 生成表单并填入测试值。没有 Schema 字段的 Agent 只显示对话输入框。调试和正式运行调用同一个 Agent 执行器。调试上下文包括 `agentId`、`conversationId` 和 Schema 参数 JSON。配置更新时，正在执行的轮次继续使用开始时读取的内存快照，下一轮加载新定义。
 
 1. 管理 API 调用 `yshop-server` 校验管理员权限，再校验 Agent 启用状态、通用 Schema 参数类型和必填规则。
-2. `yshop-agent-service` 加载当前 Agent 定义和默认 LLM 配置，通过 MCP Client 获取最新启用工具集合（过滤隐藏参数）；若绑定个人工具，从经 Schema 校验的调试输入读取正整数 `userId` 并仅注入对应工具的隐藏参数，未提供时不向模型暴露个人工具。`userId` 不加入模型提示词；身份有效时只提示模型已具备目标会员身份，指导其在相关请求中调用个人数据工具，不暴露 ID。
+2. `yshop-agent-service` 加载当前 Agent 定义和默认 LLM 配置，通过 MCP Client 获取最新启用工具集合（过滤隐藏参数）；若绑定个人工具，从经 Schema 校验的调试输入读取正整数 `userId` 并仅注入对应工具的隐藏参数，未提供时不向模型暴露个人工具。`userId` 不加入模型提示词。
 3. 原子获取 Redis 会话租约（Redis 异常直接失败，不降级），检查 `requestId` 去重后调用 Spring AI `ChatClient` 执行对话与工具调用。
 4. 通过工具调用回调/包装器向 SSE 推送稳定工具名、状态和配置文案（`started` / `completed` / `failed`）。
 5. 保存回复与会话历史到 Redis 并释放租约。断连时取消任务。
