@@ -9,7 +9,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |---|---|---|---|
 | POST | `/template/create` | 创建活动模板及奖品 | `activity:template:create` |
-| PUT | `/template/update` | 更新不存在未结束期次的模板配置 | `activity:template:update` |
+| PUT | `/template/update` | 更新活动模板；已有期次继续使用创建时快照，修改只影响后续生成期次 | `activity:template:update` |
 | GET | `/template/page` | 分页查询活动模板 | `activity:template:query` |
 | GET | `/template/get?id={id}` | 查询模板详情 | `activity:template:query` |
 | POST | `/template/enable` | 启用/停用模板 | `activity:template:update` |
@@ -115,8 +115,8 @@
 
 - 模板或期次不存在、跨租户或无数据权限：按现有资源不存在/无权限语义处理。
 - 时间区间非法、奖品数量非法、必填素材缺失：参数校验失败。
-- 存在任一未结束期次时修改模板：业务状态不允许；所有关联期次均已结束后允许编辑模板，历史期次继续使用原快照。
-- 期次已生成后修改快照字段、删除有记录模板、非开奖时间手动开奖：业务状态不允许。
+- 关联期次未结束时仍允许修改模板；已生成期次继续使用创建时的期次快照和期次奖品记录，模板变更只影响后续生成期次。
+- 已生成期次的快照不允许单独变更；删除已有期次关联的模板、非开奖时间手动开奖：业务状态不允许。
 - 重复报名：返回已报名业务错误，不产生新记录。
 - 管理员客户关系不存在：返回 `ACTIVITY_ADMIN_NOT_ADDED`。
 - 用户不在配置社群的本地群成员数据中：返回 `ACTIVITY_GROUP_MEMBER_REQUIRED`。
