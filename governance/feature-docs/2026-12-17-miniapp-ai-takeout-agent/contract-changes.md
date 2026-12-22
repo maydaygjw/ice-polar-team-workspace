@@ -74,6 +74,8 @@
 
 ## 3. Higress MCP 工具契约
 
+正式 C 端的 `yshop-agent-service` 先通过内部上下文接口解析当前登录会员，再调用 MCP 个人工具。`GET /app-api/agent/context/current-member` 使用 C 端原始 `Authorization` 标准头和必填可信 `tenant-id`，由后端现有用户认证与租户过滤器校验登录态，只接受 `MEMBER` 类型。成功响应为最小 `{ "userId": number, "tenantId": number }`；未登录、非会员或租户不匹配返回认证失败。终端用户凭证不放入 URL、MCP 参数、日志或模型上下文。
+
 Higress 仅将下列只读 REST 工具转换/暴露为 MCP 工具；工具名称是 Agent 编排层稳定标识。后端仍须独立验证登录态、租户和数据范围，不把 Higress 网关鉴权视为业务授权。点餐与客服 Agent 的工具 allowlist 分开配置。
 
 | MCP 工具 | 模型可见输入 | 输出与限制 |
@@ -91,6 +93,7 @@ Higress 仅将下列只读 REST 工具转换/暴露为 MCP 工具；工具名称
 
 - `yshop-module-product-api`：新增 Agent 商品检索查询能力，按租户、`businessRegionCode`、实时上下架/可购买条件筛选；输入文本可匹配商品名称、描述、商家分类、商品画像类目/食材/口味及受控同义词。返回安全商品候选 DTO，支持明确意图全目录召回与画像/热度排序信号分离；不能复用有 `maxTotal` 上限的精选候选池作为召回全集。
 - `yshop-module-member-api`：新增当前用户推荐画像摘要查询 API，调用方传入已由认证上下文解析的用户 ID；返回最小摘要 DTO，不暴露管理端画像 JSON。
+- `yshop-module-agent-tools-biz`：新增 `GET /app-api/agent/context/current-member`，用现有 C 端登录态保护；只返回当前会员 ID 和租户 ID，不依赖客户端传入 `userId`。
 - `yshop-module-order-api`：新增按当前租户、用户 ID 查询外卖订单列表及指定订单安全详情的查询 API。返回 Agent 专用窄 DTO；归属过滤在订单模块服务端执行。不得把现有 `AppStoreOrderQueryVo` 或通用 `AppStoreOrderDTO` 原样传给模型。
 - Agent 编排模块只依赖上述 API；是否单独建立 Agent 模块、会话存储和 Higress 后端适配形态由技术设计确定。
 

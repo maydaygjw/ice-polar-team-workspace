@@ -2,11 +2,12 @@
 
 ## 通用智能体管理（已确认方案，待实施）
 
-`backend`「系统」下新增动态菜单 `/system/agent` 并提供管理员鉴权校验接口；Admin 前端直连 `yshop-agent-service`。`yshop-agent-service` 使用独立 MySQL 表（Flyway 管理，当前与 `yshop-server` 同实例、后续可分离）存储配置，Redis 无内存降级，模型使用 LLM 网关默认配置，MCP 通过 Spring AI `streamable-http` 客户端动态 `tools/list` 发现工具并过滤隐藏参数；本期不限制调用额度。见[接口契约](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。尚未实施，不改变既有业务 Agent 契约。
+`backend`「系统」下新增动态菜单 `/system/agent` 并提供管理员鉴权校验接口；Admin 前端直连 `yshop-agent-service`。`yshop-agent-service` 使用独立 MySQL 表（Flyway 管理，当前与 `yshop-server` 同实例、后续可分离）存储配置，Redis 无内存降级，模型使用 LLM 网关默认配置，MCP 通过 Spring AI `streamable-http` 客户端动态 `tools/list` 发现工具并过滤隐藏参数；本期不限制调用额度。在线调试若启用了当前会员画像或本人订单工具，可将输入 Schema 中明确填写的正整数 `userId` 映射到隐藏 MCP 参数 `X-Agent-User-Id`；该值不进入模型提示词，后端工具仍按已验证的管理员租户校验会员归属。见[接口契约](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。不改变既有正式业务 Agent 契约。
 
 ## 外卖智能 Agent 工具进度流
 
 - `yshop-agent-service` 保留 `POST /app-api/agent/chat` 和 `POST /admin-api/agent/takeout/chat` 同步 JSON 接口，并新增对应 `/stream` SSE 接口。SSE 事件为 `tool`（工具调用开始/完成/失败及服务端文案）、`result`（既有响应 DTO）和 `error`（流开始后的终止错误）；不传递模型内部推理、工具参数或原始工具响应。管理端权限、租户、商圈和模拟会员校验需在流开始前完成。断线不续传，并释放会话租约。详见[Agent 工具进度流契约](feature-docs/2026-12-17-miniapp-ai-takeout-agent/contract-changes.md#流式接口-post-app-apiagentchatstream)。
+- 正式 C 端 Agent 请求不接收用户 ID。`yshop-agent-service` 以 C 端原始 `Authorization`（标准头）和可信 `tenant-id` 调用 `GET /app-api/agent/context/current-member`；后端从已验证的登录上下文中只允许会员类型，并返回 `userId`、`tenantId`。用户凭证不得进入 URL、MCP 参数、日志或模型上下文。后续 MCP 个人工具仍使用 Agent 服务到服务凭证，`X-Agent-User-Id` 由 Agent 服务端从已验证上下文注入。管理端模拟会员身份继续由独立接口的 `identityMode/memberId` 和租户校验提供。
 
 ## 店铺收入报表定时同步的店铺范围
 

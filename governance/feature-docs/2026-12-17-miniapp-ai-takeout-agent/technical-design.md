@@ -50,7 +50,7 @@ Higress MCP / `yshop-agent-service` 工具调用转发到 `yshop-server` 中 `ys
 | `search_my_takeout_orders` | `GET /open-api/agent/tools/orders` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权，按已验证 `X-Agent-User-Id` 和 `tenant-id` 查询本人外卖订单，最多 5 条。 |
 | `get_my_takeout_order_detail` | `GET /open-api/agent/tools/orders/{orderId}` | 通过 OAuth2 `client_credentials`（`scope=agent`）鉴权；订单模块同时按 userId、tenantId、外卖类型过滤；仅返回安全详情 DTO。 |
 
-Agent 服务先校验点餐会话的商圈，并将它作为服务端会话属性固定。模型不可见 `businessRegionCode`、`userId` 与 `tenantId`；`yshop-agent-service` 通过 `yshop-server` 既有 `POST /open-api/oauth2/token`（`grant_type=client_credentials`，`scope=agent`）获取并缓存服务间访问令牌，携带 `Authorization: Bearer <token>` 与 `tenant-id` 调用工具接口（经 Higress MCP 网关或本地直连）。`key-auth`（`X-Agent-Internal-Secret`）仅用于 Higress 到 `yshop-agent-service` 入口，不用于 `yshop-agent-service` 调用 `yshop-server`。
+Agent 服务先校验点餐会话的商圈，并将它作为服务端会话属性固定。模型不可见 `businessRegionCode`、`userId` 与 `tenantId`；`yshop-agent-service` 通过 `yshop-server` 既有 `POST /open-api/oauth2/token`（`grant_type=client_credentials`，`scope=agent`）获取并缓存服务间访问令牌，携带 `Authorization: Bearer <token>` 与 `tenant-id` 调用 MCP 工具。正式 C 端请求在工具调用前，以 C 端原始 `Authorization` 标准头调用 `GET /app-api/agent/context/current-member`，由 `yshop-server` 现有认证和租户过滤器解析当前会员；仅将返回的会员 ID 和租户 ID 保留在请求级上下文，随后由 Agent 服务端注入个人工具的隐藏参数 `X-Agent-User-Id`。终端用户凭证不进入模型、MCP 调用参数、URL 或日志。`key-auth`（`X-Agent-Internal-Secret`）仅用于 Higress 到 `yshop-agent-service` 入口，不用于 `yshop-agent-service` 调用 `yshop-server`。
 
 ### 4. 画像用于排序，不能缩小点名商品召回
 

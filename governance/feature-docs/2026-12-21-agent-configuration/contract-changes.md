@@ -57,6 +57,8 @@
 
 `businessRegionCode` 和 `userId` 在此只是示例字符串。系统不得根据字段名调用业务服务、选择业务下拉选项或校验其是否存在。隐藏参数（如 `Authorization`、`X-Agent-User-Id`）不会出现在模型或前端可见的 Schema 中，由服务端在调用 MCP 时注入。
 
+管理端在线调试中，若 Agent 启用 `get_current_user_food_profile`、`search_my_takeout_orders` 或 `get_my_takeout_order_detail`，Schema 的 `userId` 输入作为**调试目标会员 ID**：服务端仅接受正整数，将其注入这些 MCP 工具的隐藏参数 `X-Agent-User-Id`，并从模型提示词中剔除 `userId`、`memberId`、`tenantId` 和 `authorization`。管理员 `Authorization` 只用于调试权限及租户校验，不能替代目标会员 ID。未填写有效 `userId` 时，不向模型暴露个人工具；后端工具仍需在已验证管理员租户内核对会员归属，跨租户或不存在的会员不得读取个人数据。此规则仅适用于管理端在线调试，不改变正式 C 端由已验证登录身份确定用户的规则。
+
 Schema 允许平台支持的 JSON Schema 子集：`object`、`string`、`number`、`integer`、`boolean`、`enum`、`array`、基础 `properties`、`required`、`description`、`title`、`minimum`、`maximum`、`minLength`、`maxLength`。关闭 `$ref`、远程 schema、任意脚本和表达式。
 
 ## 4. 持久化与 Redis

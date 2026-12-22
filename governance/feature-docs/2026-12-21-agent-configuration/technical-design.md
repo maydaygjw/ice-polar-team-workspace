@@ -26,7 +26,7 @@ flowchart LR
 
 Agent 定义包含名称、编码、描述、系统提示词、输入参数 JSON Schema、允许的 MCP 工具及进度文案。默认模型与生成参数不写入 Agent 定义。本期不包含调用额度字段。
 
-输入参数是通用数据。支持 `string`、`number`、`integer`、`boolean`、`enum`、`array`、`object`。仅支持本地 Schema 校验，不绑定业务字段目录、不触发远程选项接口。`businessRegionCode` 是普通字符串，`userId` 是普通输入值。填写这些值不等于业务认证或授权。
+输入参数是通用数据。支持 `string`、`number`、`integer`、`boolean`、`enum`、`array`、`object`。仅支持本地 Schema 校验，不绑定业务字段目录、不触发远程选项接口。`businessRegionCode` 是普通字符串。唯一约定的调试身份映射是：当 Agent 启用会员画像或本人订单工具时，在线调试输入中的正整数 `userId` 被服务端作为 `X-Agent-User-Id` 隐藏参数注入；该值不进入模型提示词，管理员 Authorization 仍只用于权限与租户校验。后端工具按当前管理员租户校验目标会员，客户端字段不构成认证凭据。
 
 工具参数按 MCP `tools/list` 返回的 inputSchema 暴露给模型。`application` 配置为敏感参数标注服务端隐藏/注入规则（如 `Authorization`、`X-Agent-User-Id`）。管理页和模型均只能看到剔除隐藏参数后的安全 Schema。不得把网关地址、凭证或隐藏参数渲染到浏览器。
 
@@ -53,7 +53,7 @@ Agent 定义包含名称、编码、描述、系统提示词、输入参数 JSON
 在线调试选择已保存的 Agent 后，页面按 `inputSchema` 生成表单并填入测试值。没有 Schema 字段的 Agent 只显示对话输入框。调试和正式运行调用同一个 Agent 执行器。调试上下文包括 `agentId`、`conversationId` 和 Schema 参数 JSON。配置更新时，正在执行的轮次继续使用开始时读取的内存快照，下一轮加载新定义。
 
 1. 管理 API 调用 `yshop-server` 校验管理员权限，再校验 Agent 启用状态、通用 Schema 参数类型和必填规则。
-2. `yshop-agent-service` 加载当前 Agent 定义和默认 LLM 配置，通过 MCP Client 获取最新启用工具集合（过滤隐藏参数）。
+2. `yshop-agent-service` 加载当前 Agent 定义和默认 LLM 配置，通过 MCP Client 获取最新启用工具集合（过滤隐藏参数）；若绑定个人工具，从经 Schema 校验的调试输入读取正整数 `userId` 并仅注入对应工具的隐藏参数，未提供时不向模型暴露个人工具。`userId` 不加入模型提示词。
 3. 原子获取 Redis 会话租约（Redis 异常直接失败，不降级），检查 `requestId` 去重后调用 Spring AI `ChatClient` 执行对话与工具调用。
 4. 通过工具调用回调/包装器向 SSE 推送稳定工具名、状态和配置文案（`started` / `completed` / `failed`）。
 5. 保存回复与会话历史到 Redis 并释放租约。断连时取消任务。
