@@ -1,5 +1,7 @@
 # 契约变更：小程序外卖智能 Agent（一期）
 
+> 状态（2026-12-23）：C 端 API 契约继续有效；下文「管理端智能选餐 API」已退役，管理端统一调用动态 Agent 管理接口。
+
 ## 1. 小程序对话 API（`backend/`）
 
 新增 `POST /app-api/agent/chat`，使用现有 `CommonResult<T>` 响应封装。另提供 `POST /app-api/agent/chat/stream`，以 SSE 推送工具调用状态和最终结果；原 JSON 接口保持兼容。

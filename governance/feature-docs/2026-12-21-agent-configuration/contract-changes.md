@@ -23,8 +23,7 @@
 | GET /mcp/tools | `refresh?` → 安全工具列表 | 调用 Spring AI MCP Client `tools/list` 动态获取工具名、描述、剔除隐藏参数后的 `inputSchema` |
 | GET /{id}/debug/schema | → `inputSchema`、`enabledTools` | 只回传通用字段定义和安全工具说明 |
 | POST /{id}/debug/verify | `input`、`conversationId?` → `errors`、`normalizedInput` | 仅验证 JSON Schema 与会话格式，不调用模型或 MCP |
-| POST /{id}/debug/stream | `input`、`message`、`conversationId?`、`requestId` → SSE | 使用通用执行器和默认模型，推送 SSE `tool` / `result` / `error` |
-| POST /{id}/chat/stream | 与 debug 相同的通用输入格式 | 可选通用运行接口，不绑定任何业务 Agent |
+| POST /{id}/chat/stream | `input`、`message`、`conversationId?`、`requestId` → SSE | 管理端唯一的动态 Agent 对话入口，使用通用执行器和默认模型，推送 SSE `tool` / `result` / `error`；在线调试与运行不再使用不同对话接口 |
 
 错误使用稳定通用错误码：`UNAUTHORIZED`、`FORBIDDEN`、`INVALID_SCHEMA`、`REQUIRED_INPUT_MISSING`、`AGENT_DISABLED`、`TOOL_NOT_ALLOWED`、`MCP_UNAVAILABLE`、`MODEL_UNAVAILABLE`、`TOOL_UNAVAILABLE`、`SESSION_STORE_UNAVAILABLE`、`SESSION_EXPIRED`、`TURN_IN_PROGRESS`。SSE 建立前返回 HTTP 错误；建立后发送一次 `error` 终态。错误不能回显密钥或未过滤的网关响应。
 
@@ -57,7 +56,7 @@
 
 `businessRegionCode` 和 `userId` 在此只是示例字符串。系统不得根据字段名调用业务服务、选择业务下拉选项或校验其是否存在。隐藏参数（如 `Authorization`、`X-Agent-User-Id`）不会出现在模型或前端可见的 Schema 中，由服务端在调用 MCP 时注入。
 
-管理端在线调试中，若 Agent 启用 `get_current_user_food_profile`、`search_my_takeout_orders` 或 `get_my_takeout_order_detail`，Schema 的 `userId` 输入作为**调试目标会员 ID**：服务端仅接受正整数，将其注入这些 MCP 工具的隐藏参数 `X-Agent-User-Id`，并从模型提示词中剔除 `userId`、`memberId`、`tenantId` 和 `authorization`。管理员 `Authorization` 只用于调试权限及租户校验，不能替代目标会员 ID。未填写有效 `userId` 时，不向模型暴露个人工具；后端工具仍需在已验证管理员租户内核对会员归属，跨租户或不存在的会员不得读取个人数据。此规则仅适用于管理端在线调试，不改变正式 C 端由已验证登录身份确定用户的规则。
+系统提示词支持从校验后的输入 Map 按字段名确定性替换 `{variableName}`，不调用模型加工变量。管理端可替换普通 schema 字段和 `userId`；`memberId`、`tenantId`、`authorization` 等其他隐藏身份/凭证字段按空值替换。C 端从已验证登录 Token 和会话上下文取得变量，并使用相同模板组装器。若提示词模板明确包含 `{userId}`，会员 ID 会进入模型提示词；个人 MCP 工具的 `userId` 仍由 Agent 服务端通过隐藏参数 `X-Agent-User-Id` 注入，不暴露给模型工具参数 schema 或前端。启用个人画像或本人订单工具时，管理端 `userId` 仅接受正整数；工具后端仍按已验证租户核对会员归属，跨租户或不存在的会员不得读取个人数据。管理员 `Authorization` 只用于管理权限及租户校验，不能替代目标会员 ID。
 
 Schema 允许平台支持的 JSON Schema 子集：`object`、`string`、`number`、`integer`、`boolean`、`enum`、`array`、基础 `properties`、`required`、`description`、`title`、`minimum`、`maximum`、`minLength`、`maxLength`。关闭 `$ref`、远程 schema、任意脚本和表达式。
 
