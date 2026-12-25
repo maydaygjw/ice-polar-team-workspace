@@ -233,8 +233,8 @@
 
 - `POST /admin-api/system/oauth2/token` 支持 `grant_type=client_credentials`；客户端通过 HTTP Basic 传递 `client_id` / `client_secret`，可选 `scope` 必须是该客户端登记范围的子集，且客户端须启用该授权类型并处于启用状态。
 - 成功响应返回 Bearer `access_token`、`expires_in` 和授权范围，不返回 `refresh_token`。令牌主体类型为 OAuth2 客户端，不代表会员或管理员；客户端凭证不授予 `/app-api` 或 `/admin-api` 的会员/管理员身份。外部业务接口须使用独立 OpenAPI 路由并显式校验 scope。
-- `POST /open-api/oauth2/raw-token` 是 Knife4j 手动获取客户端令牌的入口；HTTP Basic 提交 `client_id` / `client_secret`，`tenant-id` 请求头指定签发租户，表单必须提交 `grant_type=client_credentials` 和 `scope`。客户端必须在指定租户下启用且授权该 grant type 和请求的 scope；令牌绑定请求租户。响应为未包装的 OAuth2 token JSON（`access_token`、`token_type`、`expires_in`、`scope`），不返回 `refresh_token`。现有 `POST /open-api/oauth2/token` 继续使用相同租户头及校验规则，并保留 `CommonResult` 响应。
-- agent-tools Knife4j 分组包含 raw-token 与工具接口；raw-token 使用 HTTP Basic 客户端凭证认证，工具接口使用 Bearer token 并要求 `agent` scope。客户端不能跨租户访问。
+- `POST /open-api/oauth2/raw-token` 是 Knife4j 手动获取客户端令牌的入口；Knife4j 使用 `application/x-www-form-urlencoded` 提交 `client_id`、`client_secret`、`grant_type=client_credentials` 和 `scope`，`tenant-id` 请求头指定签发租户。程序化客户端也可使用 HTTP Basic 提交客户端凭证。客户端必须在指定租户下启用且授权该 grant type 和请求的 scope；令牌绑定请求租户。响应为未包装的 OAuth2 token JSON（`access_token`、`token_type`、`expires_in`、`scope`），不返回 `refresh_token`。现有 `POST /open-api/oauth2/token` 继续使用相同租户头及校验规则，并保留 `CommonResult` 响应。
+- agent-tools Knife4j 分组包含 raw-token 与工具接口；raw-token 使用表单字段或 HTTP Basic 客户端凭证，工具接口使用 Bearer token 并要求 `agent` scope。客户端不能跨租户访问。
 - 客户端令牌可通过 `DELETE /admin-api/system/oauth2/token?token={access_token}` 撤销；到期后重新申请。客户端密钥仅保存在服务端，调用必须使用 HTTPS。
 
 ## 第三方支付 OpenAPI（实现中）
