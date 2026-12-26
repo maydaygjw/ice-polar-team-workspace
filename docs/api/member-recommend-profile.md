@@ -1,0 +1,156 @@
+# 会员饮食画像与推荐商品接口（App 端）
+
+> 前端对接文档。接口统一返回 `CommonResult`：`{ code, msg, data }`，`code = 0` 表示成功。
+>
+> 以下接口均需会员登录，请求头：`Authorization: Bearer <token>`。
+>
+> 源码：`backend/yshop-module-member/.../controller/app/recommendprofile/AppMemberRecommendProfileController.java`
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/app-api/member/recommend-profile/me` | 获取当前登录用户的饮食偏好画像摘要 |
+| GET | `/app-api/member/recommend-profile/recommendations` | 获取当前登录用户的推荐商品 |
+| GET | `/app-api/member/recommend-profile/random` | 随机推荐一个商品 |
+
+## 1. 获取我的饮食画像摘要 `GET /app-api/member/recommend-profile/me`
+
+无 Query 参数、无请求体。接口只返回当前登录用户的最小画像摘要，不包含昵称、头像或管理端画像原文。
+
+**请求示例**
+
+```http
+GET /app-api/member/recommend-profile/me
+Authorization: Bearer <token>
+```
+
+**响应示例**
+
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "hasProfile": true,
+    "preferredCategories": ["fast_food_simple_meal"],
+    "preferredScenes": ["main_meal"],
+    "positiveAttributes": ["light_original", "poultry"],
+    "negativeAttributes": ["mala_numbing_spicy"],
+    "confidence": 0.85,
+    "updateTime": "2026-09-15T12:00:00"
+  }
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| hasProfile | boolean | 是否已有有效画像 |
+| preferredCategories | string[] | 偏好的标准商品类目；当前最多返回一个主要类目 |
+| preferredScenes | string[] | 偏好的消费场景；当前最多返回一个主要场景 |
+| positiveAttributes | string[] | 正向偏好属性，如食材或口味 |
+| negativeAttributes | string[] | 负向偏好属性，如忌口或低频属性 |
+| confidence | number \| null | 画像整体置信度，范围 0–1 |
+| updateTime | string \| null | 画像计算时间；未记录计算时间时回退到更新时间 |
+
+用户尚无画像时返回 `hasProfile: false`，各数组为空；`confidence`、`updateTime` 可为空。
+
+## 2. 获取我的推荐商品 `GET /app-api/member/recommend-profile/recommendations`
+
+**Query 参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|:---:|------|
+| scene | string | 否 | 消费场景：`breakfast`、`main_meal`、`afternoon_tea`、`late_night`。省略或传入未识别值时按默认场景处理 |
+| businessRegionCode | string | 否 | 商圈编码。仅无画像用户使用；未传或为空时回退到会员主商圈 |
+
+**请求示例**
+
+```http
+GET /app-api/member/recommend-profile/recommendations?scene=main_meal&businessRegionCode=XTRJ001
+Authorization: Bearer <token>
+```
+
+**响应示例**
+
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": [
+    {
+      "productId": 501,
+      "shopId": 20,
+      "shopName": "示例餐厅",
+      "storeName": "湖滨店",
+      "image": "https://example.com/product.jpg",
+      "price": 28.00,
+      "sales": 126,
+      "similarity": 87.50,
+      "recommendType": "SIMILAR",
+      "matchedDimensions": ["standard_category", "consumption_scene"],
+      "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
+    }
+  ]
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| productId | long | 商品 ID |
+| shopId | long | 店铺 ID |
+| shopName | string | 店铺名称 |
+| storeName | string | 门店名称 |
+| image | string | 商品图片 |
+| price | number | 当前商品价格 |
+| sales | int | 销量 |
+| similarity | number | 推荐排序分值，不是概率或折扣 |
+| recommendType | string | 推荐来源：`FREQUENT` 常购、`SIMILAR` 相似、`COLD_START` 冷启动 |
+| matchedDimensions | string[] | 命中的画像维度，如标准类目、消费场景、口味 |
+| matchReasons | string[] | 推荐原因标识，供展示或调试使用 |
+
+### 推荐规则
+
+- 有画像用户读取个人推荐缓存；最多返回 30 个商品，每个店铺最多 2 个。传入 `scene` 时按该消费场景筛选。
+- 无画像用户读取指定商圈的 Global 冷启动池；`businessRegionCode` 为空时使用会员主商圈。最多返回 30 个商品，每个店铺最多 2 个。具体场景下仅返回命中该场景的商品。
+- 返回前会实时校验商品可售状态；缓存不存在或没有可售商品时，`data` 返回空数组。
+- 冷启动结果基于用户、小时和场景进行加权抽样，同一用户的结果可能按小时变化。
+
+**无结果示例**
+
+```json
+{ "code": 0, "msg": "", "data": [] }
+```
+
+## 3. 随机吃什么 `GET /app-api/member/recommend-profile/random`
+
+从当前用户可用的推荐候选中随机返回一个商品。已有画像时从个人推荐结果中随机选取；没有画像时从对应商圈的 Global 冷启动推荐结果中随机选取。候选结果会实时校验可售状态。
+
+Query 参数与 `/recommendations` 相同：`scene` 可选，`businessRegionCode` 仅无画像用户使用；商圈编码未传时回退会员主商圈。
+
+**请求示例**
+
+```http
+GET /app-api/member/recommend-profile/random?scene=main_meal
+Authorization: Bearer <token>
+```
+
+成功时 `data` 为单个商品对象，字段与 `/recommendations` 数组元素相同；没有可用候选时 `data` 为 `null`。
+
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "productId": 501,
+    "shopId": 20,
+    "shopName": "示例餐厅",
+    "storeName": "湖滨店",
+    "image": "https://example.com/product.jpg",
+    "price": 28.00,
+    "sales": 126,
+    "similarity": 87.50,
+    "recommendType": "SIMILAR",
+    "matchedDimensions": ["standard_category", "consumption_scene"],
+    "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
+  }
+}
+```
