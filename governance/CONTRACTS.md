@@ -1,5 +1,12 @@
 # 跨模块接口契约索引
 
+## 定时任务日志开关与保留天数
+
+- `infra_job` 新增 `log_enabled`（`bit(1)`，默认 `1`）与 `log_retention_days`（`int`，默认 `14`，`0` 表示永不清理）；存量任务统一初始化为 `log_enabled = 1`、`log_retention_days = 14`。
+- 管理后台定时任务接口 `GET /admin-api/infra/job/page`、`GET /admin-api/infra/job/get`、`POST /admin-api/infra/job/create`、`PUT /admin-api/infra/job/update` 新增可选字段 `logEnabled`（boolean，缺省 `true`）与 `logRetentionDays`（integer，最小 `0`，缺省 `14`；`0` 表示永不清理）。
+- 日志写入优先级：先检查全局系统参数 `infra.job-log.enabled`，仅当为 `true`（忽略大小写）时，再检查当前任务 `infra_job.log_enabled` 是否为 `true`；全局开关关闭时任何任务均不写入 `infra_job_log`。
+- `jobLogCleanJob`（`0 0 2 * * ?`）按每个任务自身的 `log_retention_days` 分批物理删除过期日志：`0` 跳过不清理，正数或 `null`（按默认 14 天）删除早于 `N` 天的该任务日志；已不存在/已删除任务的历史残留日志按默认 14 天分批清理。
+
 ## 通用智能体管理（已确认方案，待实施）
 
 `backend`「系统」下新增动态菜单 `/system/agent` 并提供管理员鉴权校验接口；Admin 前端直连 `yshop-agent-service`。`yshop-agent-service` 使用独立 MySQL 表（Flyway 管理，当前与 `yshop-server` 同实例、后续可分离）存储配置，Redis 无内存降级，模型使用 LLM 网关默认配置，MCP 通过 Spring AI `streamable-http` 客户端动态 `tools/list` 发现工具并过滤隐藏参数；本期不限制调用额度。动态 Agent 对话统一使用 `POST /admin-api/agents/{id}/chat/stream`；在线调试 Schema 和输入预检仍为独立辅助接口。系统提示词支持按 schema 输入字段名确定性替换 `{variableName}`；C 端变量来自已验证登录 Token 与会话上下文，管理端变量来自 Schema 校验后的输入。若模板显式包含 `{userId}`，该会员 ID 会进入模型提示词；ID 同时由服务端注入隐藏 MCP 参数 `X-Agent-User-Id`，后端工具仍按已验证租户校验会员归属。两端共用同一模板与身份上下文组装逻辑。见[接口契约](feature-docs/2026-12-21-agent-configuration/contract-changes.md)和[技术设计](feature-docs/2026-12-21-agent-configuration/technical-design.md)。不改变既有正式业务 Agent 契约。
