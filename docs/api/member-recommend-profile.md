@@ -10,7 +10,7 @@
 |------|------|------|
 | GET | `/app-api/member/recommend-profile/me` | 获取当前登录用户的饮食偏好画像摘要 |
 | GET | `/app-api/member/recommend-profile/recommendations` | 获取当前登录用户的推荐商品 |
-| GET | `/app-api/member/recommend-profile/random` | 随机推荐一个商品 |
+| GET | `/app-api/member/recommend-profile/random` | 随机推荐商品（最多 10 个） |
 
 ## 1. 获取我的饮食画像摘要 `GET /app-api/member/recommend-profile/me`
 
@@ -88,6 +88,32 @@ Authorization: Bearer <token>
       "recommendType": "SIMILAR",
       "matchedDimensions": ["standard_category", "consumption_scene"],
       "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
+    },
+    {
+      "productId": 502,
+      "shopId": 21,
+      "shopName": "示例餐厅二店",
+      "storeName": "城西店",
+      "image": "https://example.com/product-2.jpg",
+      "price": 32.00,
+      "sales": 98,
+      "similarity": 82.00,
+      "recommendType": "SIMILAR",
+      "matchedDimensions": ["standard_category", "consumption_scene"],
+      "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
+    },
+    {
+      "productId": 503,
+      "shopId": 22,
+      "shopName": "示例餐厅三店",
+      "storeName": "城北店",
+      "image": "https://example.com/product-3.jpg",
+      "price": 25.00,
+      "sales": 77,
+      "similarity": 78.50,
+      "recommendType": "COLD_START",
+      "matchedDimensions": ["consumption_scene"],
+      "matchReasons": ["consumption_scene:main_meal"]
     }
   ]
 }
@@ -122,35 +148,49 @@ Authorization: Bearer <token>
 
 ## 3. 随机吃什么 `GET /app-api/member/recommend-profile/random`
 
-从当前用户可用的推荐候选中随机返回一个商品。优先从个人推荐结果中随机选取；无画像或个人缓存没有可用商品时，从对应商圈的 Global 冷启动推荐结果中随机选取。候选结果会实时校验可售状态。
+从当前用户可用的推荐候选中随机返回商品。优先从个人推荐结果中随机选取；无画像或个人缓存没有可用商品时，从对应商圈的 Global 冷启动推荐结果中随机选取。候选结果会实时校验可售状态，返回列表中的商品不会重复。
 
-Query 参数与 `/recommendations` 相同：`scene` 可选，`businessRegionCode` 用于 Global 冷启动池；商圈编码未传时回退会员主商圈。
+Query 参数：
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|:---:|------|
+| scene | string | 否 | 消费场景：`breakfast`、`main_meal`、`afternoon_tea`、`late_night`。省略或传入未识别值时按默认场景处理 |
+| businessRegionCode | string | 否 | Global 冷启动商圈；未传或为空时回退会员主商圈 |
+| count | integer | 否 | 随机返回数量，范围 `1–10`，默认 `1`。候选不足时返回现有候选数量 |
 
 **请求示例**
 
 ```http
-GET /app-api/member/recommend-profile/random?scene=main_meal
+GET /app-api/member/recommend-profile/random?scene=main_meal&count=3
 Authorization: Bearer <token>
 ```
 
-成功时 `data` 为单个商品对象，字段与 `/recommendations` 数组元素相同；没有可用候选时 `data` 为 `null`。
+成功时 `data` 为商品数组，元素字段与 `/recommendations` 数组元素相同；没有可用候选时 `data` 为空数组。省略 `count` 时最多返回一个商品。
 
 ```json
 {
   "code": 0,
   "msg": "",
-  "data": {
-    "productId": 501,
-    "shopId": 20,
-    "shopName": "示例餐厅",
-    "storeName": "湖滨店",
-    "image": "https://example.com/product.jpg",
-    "price": 28.00,
-    "sales": 126,
-    "similarity": 87.50,
-    "recommendType": "SIMILAR",
-    "matchedDimensions": ["standard_category", "consumption_scene"],
-    "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
-  }
+  "data": [
+    {
+      "productId": 501,
+      "shopId": 20,
+      "shopName": "示例餐厅",
+      "storeName": "湖滨店",
+      "image": "https://example.com/product.jpg",
+      "price": 28.00,
+      "sales": 126,
+      "similarity": 87.50,
+      "recommendType": "SIMILAR",
+      "matchedDimensions": ["standard_category", "consumption_scene"],
+      "matchReasons": ["standard_category:fast_food_simple_meal", "consumption_scene:main_meal"]
+    }
+  ]
 }
+```
+
+**无结果示例**
+
+```json
+{ "code": 0, "msg": "", "data": [] }
 ```

@@ -447,6 +447,7 @@
 ## 用户画像商品推荐
 
 - 管理后台 `GET /admin-api/member/recommend-profile/recommendations?userId={id}` 复用 `member:recommend-profile:query` 权限，在当前租户和用户主商圈的已入池商品中按固定画像相似度计算并返回最多 30 条；按分数、销量和商品 ID 稳定排序。首版不调用 LLM、不做回测调参。字段、候选条件、维度权重和解释信息见[用户画像商品推荐契约](feature-docs/2026-12-05-profile-product-recommendations/contract-changes.md)。
+- C 端 `GET /app-api/member/recommend-profile/random` 接受可选 `scene`、`businessRegionCode` 和 `count`；`count` 默认为 `1`，范围为 `1~10`。响应类型为推荐商品数组，最多返回 `count` 个不同商品，并从当前用户对应的推荐结果中随机抽取；无候选商品时返回空数组。省略 `count` 时响应仍为单元素数组或空数组。
 
 ## 商品画像销量与创建时间
 
