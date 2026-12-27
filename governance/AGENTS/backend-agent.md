@@ -50,6 +50,10 @@
 - 类名沿用项目后缀：`*Controller`、`*Service`、`*ServiceImpl`、`*Mapper`、`*DO`、`*ReqVO`、`*RespVO`；优先使用能体现业务模块的名称。
 - Maven 未配置全局格式化工具；按相邻代码风格编写并整理 imports。
 
+## 运行配置
+
+- Spring 应用配置中的环境变量要么直接写固定值，要么使用不带默认值的占位符 `${ENV_NAME}`；禁止使用 `${ENV_NAME:default}` 形式提供回退值。
+
 ## 构建、测试与检查
 
 在 `backend/` 根目录执行 Maven 命令：
