@@ -1,0 +1,8 @@
+feature: cross-region-billing-template
+status: done
+risk: medium
+targets: [backend, admin]
+contract: false
+ui: true
+e2e: false
+blocked: false
