@@ -61,7 +61,7 @@ Schema 由 `POST /admin-api/agents`、`PUT /admin-api/agents/{id}` 保存，并�
 ## 兼容和存储
 
 - `outputSchema` 为空时保留纯文本行为；响应新增字段按 `outputFormat=TEXT`、`structuredData=null` 返回。
-- 新旧 Agent 定义存于现有 `definition_json`，本变更不新增数据库列或表，不要求回填既有记录。
+- `inputSchema`、`outputSchema`、`systemPrompt` 和工具绑定作为独立字段保存；不使用整体 `definition_json`。`outputSchema` 只用于模型结构化输出，不配置输出表单。
 - 不改现有请求体字段，不改鉴权、租户、工具白名单或隐藏参数契约。
 - 仅影响 `yshop-agent-service` 管理/调试 API 和 Admin Agent 配置/调试消费；不更改智能选餐消费端契约。
 - MCP 信息查看复用既有工具发现契约；本项不增加 MCP API，也不变更 MCP Server 配置或工具调用权限。

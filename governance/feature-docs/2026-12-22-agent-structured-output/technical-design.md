@@ -38,6 +38,8 @@ Agent 定义新增可选 `outputSchema`，描述响应 `data` 对象。完整模
 
 提示词说明行为和工具规则，不需再手写输出 JSON 模板。`outputSchema` 只说明 `data` 的字段及结构。
 
+`outputSchema` 仅用于约束模型结构化输出和校验返回数据，不提供输出表单定义或表单渲染能力。输入与输出 Schema 均作为 Agent 配置的独立字段。
+
 ### 模型约束与运行
 
 - 在每轮最终模型请求上附加请求级 JSON Schema `response_format`，不通过全局应用配置固定某个 Agent 的 Schema。
@@ -49,7 +51,7 @@ Agent 定义新增可选 `outputSchema`，描述响应 `data` 对象。完整模
 
 ### 持久化与兼容
 
-- `AgentDefinition` 已整体序列化到 `agent_definition.definition_json`；增加 JSON 属性不需要新增数据库列或 Flyway 迁移。
+- `input_schema` 与 `output_schema` 分别存储在 `agent_definition` 独立列中；通用 `definition_json` 已移除。既有 Schema、提示词和工具绑定通过 Flyway 从旧 JSON 回填；工具绑定列表保存在 `tools_json`。
 - 旧定义中缺少 `outputSchema` 时按 null 读取，沿用文本模式。
 - 会话历史保存 assistant 原始结构化 JSON 字符串，使后续轮次看到与模型生成一致的内容；HTTP/SSE 响应将 `message` 和解析后的 `data` 分开给调用方。
 - 幂等缓存保存完整响应 DTO，避免重试时丢失 `structuredData`。

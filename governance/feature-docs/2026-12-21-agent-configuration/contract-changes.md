@@ -16,9 +16,9 @@
 |---|---|---|
 | GET / | `keyword`、`enabled`、`page`、`size` → Agent 列表 | 返回名称、编码、状态、输入字段数、启用工具数、更新时间 |
 | GET /{id} | `id` → 当前定义 | 返回通用 JSON Schema、提示词、工具引用，不返回凭证、隐藏参数或内部 MCP 地址 |
-| POST / | `definition` → `id`、`revision` | `code` 唯一，默认 `disabled`。引用工具须在 MCP 动态发现列表（及可选白名单）中 |
-| PUT /{id} | `expectedRevision`、`definition` → `revision` | 乐观锁。只校验配置结构和工具引用，不查询业务数据 |
-| POST /{id}/validate | `definition` 或 `revision` → `errors` / `warnings` | 验证 JSON Schema、安全限制及工具引用 |
+| POST / | 顶层 `code`、`name`、`description`、`systemPrompt`、`inputSchema`、`outputSchema`、`tools`、`requestId` → `id`、`revision` | `code` 唯一，默认 `disabled`。引用工具须在 MCP 动态发现列表（及可选白名单）中 |
+| PUT /{id} | 顶层配置字段 `name`、`description`、`systemPrompt`、`inputSchema`、`outputSchema`、`tools`，另含 `expectedRevision`、`requestId` → `revision` | 乐观锁。只校验配置结构和工具引用，不查询业务数据 |
+| POST /{id}/validate | 顶层配置字段或 `revision` → `errors` / `warnings` | 验证 JSON Schema、安全限制及工具引用 |
 | PUT /{id}/status | `enabled`、`requestId` → `status` | 幂等启停。停用后拒绝新会话与新轮次 |
 | GET /mcp/tools | `refresh?` → 安全工具列表 | 调用 Spring AI MCP Client `tools/list` 动态获取工具名、描述、剔除隐藏参数后的 `inputSchema` |
 | GET /{id}/debug/schema | → `inputSchema`、`enabledTools` | 只回传通用字段定义和安全工具说明 |
@@ -63,7 +63,7 @@ Schema 允许平台支持的 JSON Schema 子集：`object`、`string`、`number`
 ## 4. 持久化与 Redis
 
 - **MySQL 自有表**（Flyway 迁移由 `yshop-agent-service` 管理；当前数据源与 `yshop-server` 指向同一 MySQL 实例，后续可独立拆库）：
-  - `agent_definition`（`id`、`code`、`name`、`description`、`definition_json`、`enabled`、`revision`、`created_by`、`updated_by`、`created_at`、`updated_at`）
+  - `agent_definition`（`id`、`code`、`name`、`description`、`system_prompt`、`input_schema`、`output_schema`、`tools_json`、`enabled`、`revision`、`created_by`、`updated_by`、`created_at`、`updated_at`）；Schema 与提示词独立列存储，不再有整体 `definition_json`，工具绑定继续存为 `tools_json`
   - `agent_operation_log`（`id`、`agent_id`、`operation`、`request_id`、`operator`、`input_digest`、`result`、`created_at`）
 - **Redis**：保存 `conversationId`、`agentId`、Agent `revision`、`history`、租约、`requestId` 结果和空闲 TTL。**去掉内存降级逻辑**：Redis 不可用时直接返回 `SESSION_STORE_UNAVAILABLE`。
 
