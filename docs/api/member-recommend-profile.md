@@ -78,9 +78,10 @@ Authorization: Bearer <token>
   "data": [
     {
       "productId": 501,
+      "externalProductId": "EXT-501",
       "shopId": 20,
       "shopName": "示例餐厅",
-      "storeName": "湖滨店",
+      "productName": "湖滨店",
       "image": "https://example.com/product.jpg",
       "price": 28.00,
       "sales": 126,
@@ -91,9 +92,10 @@ Authorization: Bearer <token>
     },
     {
       "productId": 502,
+      "externalProductId": "EXT-502",
       "shopId": 21,
       "shopName": "示例餐厅二店",
-      "storeName": "城西店",
+      "productName": "城西店",
       "image": "https://example.com/product-2.jpg",
       "price": 32.00,
       "sales": 98,
@@ -104,9 +106,10 @@ Authorization: Bearer <token>
     },
     {
       "productId": 503,
+      "externalProductId": "EXT-503",
       "shopId": 22,
       "shopName": "示例餐厅三店",
-      "storeName": "城北店",
+      "productName": "城北店",
       "image": "https://example.com/product-3.jpg",
       "price": 25.00,
       "sales": 77,
@@ -122,9 +125,10 @@ Authorization: Bearer <token>
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | productId | long | 商品 ID |
+| externalProductId | string \| null | 商品外部系统编号（`external_id`） |
 | shopId | long | 店铺 ID |
 | shopName | string | 店铺名称 |
-| storeName | string | 门店名称 |
+| productName | string | 商品名称 |
 | image | string | 商品图片 |
 | price | number | 当前商品价格 |
 | sales | int | 销量 |
@@ -174,9 +178,10 @@ Authorization: Bearer <token>
   "data": [
     {
       "productId": 501,
+      "externalProductId": "EXT-501",
       "shopId": 20,
       "shopName": "示例餐厅",
-      "storeName": "湖滨店",
+      "productName": "湖滨店",
       "image": "https://example.com/product.jpg",
       "price": 28.00,
       "sales": 126,
