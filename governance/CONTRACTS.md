@@ -1,5 +1,13 @@
 # 跨模块接口契约索引
 
+## 店铺经营统计（交易视角）
+
+- 新增动态菜单「店铺经营统计」（挂在「门店中心」下，`path = store-business-stats`，组件 `mall/store/storeBusinessStats/index`，权限 `pay:store-business-stats:query`），不新增数据库表，直接基于本地 `yshop_store_order` 关联 `yshop_pay_receivable_payable_order`、`yshop_pay_receivable_payable_detail`、`yshop_pay_billing_item` 按支付时间 `pay_time` 实时聚合查询。
+- 接口前缀 `/admin-api/pay/store-business-stats`，均受 `pay:store-business-stats:query` 保护，并按当前租户及用户可访问店铺范围隔离：
+  - `GET /summary-page`：按 `payDateStart`/`payDateEnd`（必填，闭区间且不超过 31 天）、`periodType`（`DAY|WEEK|MONTH`，默认 `DAY`）、可选 `businessRegionId`、`shopIds`、`sortField`（`PAID_ORDER_COUNT|PAID_ORDER_AMOUNT`）、`sortDirection`（`ASC|DESC`）分页返回。返回周期起止日期、店铺与商圈信息、支付订单数/金额、退款订单数/金额、净成交金额、5 项固定计费项（`payPostage`、`freightPrice`、`serviceFee`、`boxFeeForPlatform`、`platformSubsidyAmount`）、应结店铺金额（`merchantReceivableAmount`）与平台应收金额（`platformFeeAmount`）。
+  - `GET /detail-page`：按 `shopId` 与 `payDateStart`/`payDateEnd`（闭区间且不超过 31 天）分页返回同一 `pay_time` 过滤口径下的已支付订单明细（含订单号、支付时间、支付方式、实付金额、退款状态、退款金额、应结店铺金额、平台应收金额）。
+- 管理后台支持按当前筛选条件分页拉取全部结果并导出 CSV（UTF-8 BOM），明确标注本报表按支付日期统计，不含打款核对。
+
 ## 定时任务日志开关与保留天数
 
 - `infra_job` 新增 `log_enabled`（`bit(1)`，默认 `1`）与 `log_retention_days`（`int`，默认 `14`，`0` 表示永不清理）；存量任务统一初始化为 `log_enabled = 1`、`log_retention_days = 14`。
