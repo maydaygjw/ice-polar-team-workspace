@@ -114,6 +114,11 @@ Agent 管理 API 的创建、更新和校验请求将配置字段直接放在请
 - 汇总分页新增可选 `businessRegionId` 商圈筛选，按当前租户下该启用商圈所属有效店铺过滤汇总及动态计费项金额；同时传入 `shopIds` 时取交集，与当前用户可访问店铺范围取交集。商圈不存在、未启用、不属于当前租户或无有效店铺（或交集为空）时返回空分页。汇总响应新增 `businessRegionId`、`businessRegionName`，供管理后台列表与导出展示。
 - 汇总分页新增可选 `showNonWorkingDay`（默认 `true`）；为 `false` 时后端在汇总、分页和总数计算前排除中国结算日历标记为非工作日的日期，适用于 DAY/WEEK/MONTH 周期中的底层日期。
 - 汇总分页新增可选 `sortField` 与 `sortDirection`：`sortField` 仅支持 `SETTLEMENT_ORDER_COUNT`（交易订单数）和 `ORDER_AMOUNT`（交易订单金额），`sortDirection` 支持 `ASC`/`DESC`，默认降序。排序在聚合结果分页前由服务端执行；未传 `sortField` 时沿用原日期、店铺和收款人顺序。
+- 店铺收入报表新增异步批量同步任务接口（复用 `pay:profit-sharing-income:query` 权限及 `yshop_pay_receivable_payable_generation_task` 任务表，`task_type=SYNC_PROFIT_SHARING_INCOME`，不新增数据库表）：
+  - `POST /admin-api/pay/profit-sharing-income/sync-tasks`：接收 `{ "settlementDateStart": "YYYY-MM-DD", "settlementDateEnd": "YYYY-MM-DD", "businessRegionId": 1, "shopIds": [1, ...] }`，快速返回任务 ID。日期起止必填且跨度不超过 90 天；`shopIds` 可选，非空时去重后最多 10 家且优先于 `businessRegionId`；未传 `shopIds` 且传了 `businessRegionId` 时同步该启用商圈下全部有效店铺；两者均未传时同步当前租户全部有效店铺。均与当前用户可访问店铺范围取交集。
+  - `GET /admin-api/pay/profit-sharing-income/sync-tasks/{id}`：仅允许创建任务的当前租户/用户读取，返回与应收应付批量任务相同的进度响应（`id`、`taskType`、`payDate`、`payDateStart`、`payDateEnd`、`status`、`totalCount`、`processedCount`、`successCount`、`skippedCount`、`failedCount`、`progressPercent`、`errorSummary`、`finishTime`）。
+  - `POST /admin-api/pay/profit-sharing-income/sync-tasks/{id}/cancel`：仅允许创建任务的当前租户/用户中断任务；在当前店铺重建完成后生效，已完成店铺保留结果。
+  - 原单店 `POST /admin-api/pay/profit-sharing-income/sync` 保留兼容行内“同步”按钮。
 
 ## AdaPay 对账单管理
 
